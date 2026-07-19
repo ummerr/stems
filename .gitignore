@@ -1,0 +1,32 @@
+# Runtime data — never commit user audio or generated stems
+/data/projects/*
+/data/cache/*
+/data/logs/*
+!/data/projects/.gitkeep
+!/data/cache/.gitkeep
+!/data/logs/.gitkeep
+
+# Python
+backend/.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+.coverage
+htmlcov/
+
+# Node
+frontend/node_modules/
+frontend/dist/
+*.local
+
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Env
+.env
+.env.*
