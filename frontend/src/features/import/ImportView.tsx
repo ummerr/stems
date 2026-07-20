@@ -8,10 +8,10 @@ const SUPPORTED = '.mp3,.wav,.m4a,.flac,.aif,.aiff';
 
 interface Props {
   health: Health | null;
-  onProjectReady?: (project: Project) => void;
+  onStart: (project: Project, mode: SeparationMode) => void;
 }
 
-export function ImportView({ health }: Props) {
+export function ImportView({ health, onStart }: Props) {
   const [dragOver, setDragOver] = useState(false);
   const [importing, setImporting] = useState(false);
   const [project, setProject] = useState<Project | null>(null);
@@ -156,7 +156,12 @@ export function ImportView({ health }: Props) {
           </div>
 
           <div className="fs-actions">
-            <button className="btn btn-primary" disabled={!depsReady} title={depsReady ? '' : 'Install FFmpeg and Demucs first'}>
+            <button
+              className="btn btn-primary"
+              disabled={!depsReady}
+              title={depsReady ? '' : 'Install FFmpeg and Demucs first'}
+              onClick={() => onStart(project, mode)}
+            >
               Start splitting
             </button>
             {!depsReady && (

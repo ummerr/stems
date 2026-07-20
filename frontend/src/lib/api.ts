@@ -1,4 +1,11 @@
-import type { ApiErrorDetail, Health, Project, ProjectSummary } from '../types';
+import type {
+  ApiErrorDetail,
+  Health,
+  JobResponse,
+  Project,
+  ProjectSummary,
+  SeparationMode,
+} from '../types';
 
 /**
  * Thin API client. All calls go through the Vite proxy to the local backend.
@@ -66,4 +73,16 @@ export const api = {
 
   deleteProject: (id: string) =>
     request<void>(`/api/projects/${id}`, { method: 'DELETE' }),
+
+  startSeparation: (projectId: string, mode: SeparationMode) =>
+    request<JobResponse>(`/api/projects/${projectId}/separate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode }),
+    }),
+
+  getJob: (jobId: string) => request<JobResponse>(`/api/jobs/${jobId}`),
+
+  cancelJob: (jobId: string) =>
+    request<JobResponse>(`/api/jobs/${jobId}/cancel`, { method: 'POST' }),
 };

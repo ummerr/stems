@@ -5,16 +5,22 @@ bass, other — or just vocals + instrumental) for remixing. Powered by
 [Demucs](https://github.com/adefossez/demucs). Everything runs on your machine:
 **no cloud, no accounts, no uploads.**
 
-> Status: **Phase 1 (Foundation) complete.** Import + metadata + app shell work.
-> Separation, playback, and export land in later phases.
+> Status: **Phase 2 (Separation) complete.** Import, split with Demucs, live
+> progress, and cancellation all work. Playback and export land in later phases.
 
 ## What works today
 
 - Import an audio file (MP3, WAV, M4A, FLAC, AIFF) by drag-and-drop or file picker.
 - See its duration, size, sample rate, channels, and format before processing.
-- Choose a separation mode (2-stem or 4-stem).
+- Choose a separation mode (2-stem or 4-stem) and **split the song with Demucs**.
+- Watch a live Processing screen: stage indicator, elapsed time, and activity log.
+- **Cancel** an in-progress split — the Demucs process is terminated cleanly and
+  no half-written stems are left behind.
 - Browse and delete previously imported projects (survives restarts).
 - A dependency banner tells you if FFmpeg or Demucs is missing.
+
+On Apple Silicon, separation uses the MPS (GPU) backend automatically, falling
+back to CPU if an operation isn't supported.
 
 ## Requirements
 

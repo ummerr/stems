@@ -12,7 +12,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import health, projects
+from app.api import health, projects, separation
 from app.core.config import get_settings
 from app.core.logging_config import configure_logging, get_logger
 from app.services.project_store import get_project_store
@@ -29,6 +29,11 @@ async def lifespan(app: FastAPI):
     get_project_store().reconcile_on_startup()
     logger.info("Stems backend ready — data dir: %s", settings.data_dir)
     yield
+    # Shutdown: stop any in-flight worker so the process exits promptly.
+    import app.services.job_manager as jm
+
+    if jm._manager is not None:
+        jm._manager.shutdown()
 
 
 def create_app() -> FastAPI:
@@ -45,6 +50,7 @@ def create_app() -> FastAPI:
 
     app.include_router(health.router)
     app.include_router(projects.router)
+    app.include_router(separation.router)
     return app
 
 

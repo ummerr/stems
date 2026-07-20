@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { DependencyBanner } from '../components/DependencyBanner';
-import { ImportView } from '../features/import/ImportView';
+import { NewSplit } from '../features/import/NewSplit';
 import { ProjectsView } from '../features/projects/ProjectsView';
 import { SettingsView } from '../features/settings/SettingsView';
 import { useHealth } from '../hooks/useHealth';
@@ -16,6 +16,9 @@ const TABS: { id: View; label: string }[] = [
 export function App() {
   const [view, setView] = useState<View>('new');
   const { health } = useHealth();
+
+  // Phase 3 opens the mixer here; for now, completed jobs route to Projects.
+  const openProject = useCallback((_projectId: string) => setView('projects'), []);
 
   return (
     <div className="app">
@@ -38,7 +41,7 @@ export function App() {
 
       <main className="main">
         <DependencyBanner health={health} />
-        {view === 'new' && <ImportView health={health} />}
+        {view === 'new' && <NewSplit health={health} onOpenProject={openProject} />}
         {view === 'projects' && <ProjectsView />}
         {view === 'settings' && <SettingsView health={health} />}
       </main>

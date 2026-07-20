@@ -1,0 +1,91 @@
+.proc-note {
+  margin-bottom: 16px;
+  font-size: 13px;
+}
+
+.stage-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.stage {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-dim);
+}
+
+.stage-active {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.stage-done {
+  color: var(--ok);
+}
+
+.stage-dot {
+  width: 18px;
+  text-align: center;
+}
+
+.stage-spinner {
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--accent);
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.proc-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+
+.mono {
+  font-family: var(--mono);
+  font-weight: 600;
+}
+
+.activity-log {
+  margin-top: 16px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px;
+  max-height: 200px;
+  overflow-y: auto;
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.log-line {
+  display: flex;
+  gap: 10px;
+}
+
+.log-stage {
+  color: var(--accent);
+  min-width: 150px;
+  font-weight: 500;
+}
+
+.proc-actions {
+  margin-top: 20px;
+  display: flex;
+  gap: 10px;
+}

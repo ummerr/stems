@@ -53,6 +53,31 @@ export interface ProjectSummary {
   directorySizeBytes: number | null;
 }
 
+export type JobStatus = 'queued' | 'running' | 'complete' | 'failed' | 'cancelled';
+
+export type JobStage =
+  | 'preparing'
+  | 'loading_model'
+  | 'separating'
+  | 'writing'
+  | 'complete'
+  | 'failed'
+  | 'cancelled';
+
+export interface JobResponse {
+  id: string;
+  projectId: string;
+  type: string;
+  status: JobStatus;
+  stage: JobStage;
+  message: string;
+  createdAt: string;
+  startedAt: string | null;
+  completedAt: string | null;
+  error: string | null;
+  mode: SeparationMode | null;
+}
+
 export interface ApiErrorDetail {
   message: string;
   reason: string | null;
