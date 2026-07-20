@@ -1,0 +1,172 @@
+.mixer-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.mixer-head-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.transport {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 16px;
+  padding: 14px 16px;
+}
+
+.play-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.time {
+  min-width: 110px;
+  font-size: 13px;
+}
+
+.timeline {
+  flex: 1;
+}
+
+.tracks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.track {
+  display: grid;
+  grid-template-columns: 90px 1fr auto;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.track-original {
+  border-color: var(--border-strong);
+  background: var(--bg-elev-2);
+}
+
+.track.auditioning {
+  border-color: var(--accent);
+}
+
+.stem-dimmed {
+  opacity: 0.55;
+}
+
+.track-label {
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.track-wave {
+  height: 48px;
+  min-width: 0;
+}
+
+.waveform-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: pointer;
+}
+
+.track-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.volume {
+  width: 90px;
+}
+
+.toggle-btn {
+  width: 32px;
+  height: 30px;
+  padding: 0;
+  font-weight: 700;
+  font-size: 12px;
+}
+
+.toggle-btn.active-mute {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #0b0d12;
+}
+
+.toggle-btn.active-solo {
+  background: var(--warn);
+  border-color: var(--warn);
+  color: #0b0d12;
+}
+
+.listen-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #0b0d12;
+}
+
+.mixer-footer {
+  display: flex;
+  align-items: center;
+  margin-top: 16px;
+}
+
+/* Range inputs — flat, no skeuomorphism */
+input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  background: var(--border-strong);
+  border-radius: 2px;
+  outline: none;
+}
+
+input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--accent);
+  cursor: pointer;
+}
+
+input[type='range']:disabled {
+  opacity: 0.4;
+}
+
+@media (max-width: 720px) {
+  .track {
+    grid-template-columns: 70px 1fr;
+    grid-template-areas:
+      'label wave'
+      'controls controls';
+  }
+  .track-label {
+    grid-area: label;
+  }
+  .track-wave {
+    grid-area: wave;
+  }
+  .track-controls {
+    grid-area: controls;
+    justify-content: flex-end;
+  }
+}

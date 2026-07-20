@@ -1,0 +1,134 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ORIGINAL_ID, TransportController, type Audition, type TrackState } from '../../lib/transport';
+import type { Project } from '../../types';
+
+export interface TransportApi {
+  loading: boolean;
+  error: string | null;
+  position: number;
+  duration: number;
+  playing: boolean;
+  audition: Audition;
+  stems: TrackState[];
+  original: TrackState | null;
+  toggle: () => void;
+  seek: (pos: number) => void;
+  setVolume: (id: string, v: number) => void;
+  setMuted: (id: string, m: boolean) => void;
+  setSolo: (id: string, s: boolean) => void;
+  setAudition: (mode: Audition) => void;
+  reset: () => void;
+}
+
+/** Loads a project's stems + original into a TransportController and exposes
+ *  reactive mixer state to React. */
+export function useTransport(project: Project): TransportApi {
+  const ctrlRef = useRef<TransportController | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [position, setPosition] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [stems, setStems] = useState<TrackState[]>([]);
+  const [original, setOriginal] = useState<TrackState | null>(null);
+  const [audition, setAuditionState] = useState<Audition>('stems');
+
+  const sync = useCallback(() => {
+    const c = ctrlRef.current;
+    if (!c) return;
+    setStems(c.getStates());
+    setOriginal(c.getOriginalState());
+    setAuditionState(c.getAudition());
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const ctrl = new TransportController();
+    ctrlRef.current = ctrl;
+    ctrl.onTick = (pos, dur, isPlaying) => {
+      setPosition(pos);
+      setDuration(dur);
+      setPlaying(isPlaying);
+    };
+    ctrl.onEnded = () => setPlaying(false);
+
+    (async () => {
+      try {
+        const base = `/api/projects/${project.id}`;
+        await ctrl.loadTrack(ORIGINAL_ID, `${base}/audio/original`, true);
+        for (const stem of project.stems) {
+          if (cancelled) return;
+          await ctrl.loadTrack(stem.type, `${base}/audio/stems/${stem.type}`);
+        }
+        if (cancelled) return;
+        setDuration(ctrl.duration);
+        sync();
+        setLoading(false);
+      } catch (e) {
+        if (!cancelled) {
+          setError(e instanceof Error ? e.message : 'Failed to load audio');
+          setLoading(false);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      ctrl.dispose();
+      ctrlRef.current = null;
+    };
+  }, [project.id, project.stems, sync]);
+
+  const toggle = useCallback(() => ctrlRef.current?.toggle(), []);
+  const seek = useCallback((pos: number) => ctrlRef.current?.seek(pos), []);
+  const setVolume = useCallback(
+    (id: string, v: number) => {
+      ctrlRef.current?.setVolume(id, v);
+      sync();
+    },
+    [sync],
+  );
+  const setMuted = useCallback(
+    (id: string, m: boolean) => {
+      ctrlRef.current?.setMuted(id, m);
+      sync();
+    },
+    [sync],
+  );
+  const setSolo = useCallback(
+    (id: string, s: boolean) => {
+      ctrlRef.current?.setSolo(id, s);
+      sync();
+    },
+    [sync],
+  );
+  const setAudition = useCallback(
+    (mode: Audition) => {
+      ctrlRef.current?.setAudition(mode);
+      sync();
+    },
+    [sync],
+  );
+  const reset = useCallback(() => {
+    ctrlRef.current?.reset();
+    sync();
+  }, [sync]);
+
+  return {
+    loading,
+    error,
+    position,
+    duration,
+    playing,
+    audition,
+    stems,
+    original,
+    toggle,
+    seek,
+    setVolume,
+    setMuted,
+    setSolo,
+    setAudition,
+    reset,
+  };
+}

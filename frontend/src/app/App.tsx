@@ -1,24 +1,29 @@
 import { useCallback, useState } from 'react';
 import { DependencyBanner } from '../components/DependencyBanner';
 import { NewSplit } from '../features/import/NewSplit';
+import { MixerView } from '../features/mixer/MixerView';
 import { ProjectsView } from '../features/projects/ProjectsView';
 import { SettingsView } from '../features/settings/SettingsView';
 import { useHealth } from '../hooks/useHealth';
 
-type View = 'new' | 'projects' | 'settings';
+type Tab = 'new' | 'projects' | 'settings';
+type Route = { view: Tab } | { view: 'mixer'; projectId: string };
 
-const TABS: { id: View; label: string }[] = [
+const TABS: { id: Tab; label: string }[] = [
   { id: 'new', label: 'New Split' },
   { id: 'projects', label: 'Projects' },
   { id: 'settings', label: 'Settings' },
 ];
 
 export function App() {
-  const [view, setView] = useState<View>('new');
+  const [route, setRoute] = useState<Route>({ view: 'new' });
   const { health } = useHealth();
 
-  // Phase 3 opens the mixer here; for now, completed jobs route to Projects.
-  const openProject = useCallback((_projectId: string) => setView('projects'), []);
+  const openProject = useCallback(
+    (projectId: string) => setRoute({ view: 'mixer', projectId }),
+    [],
+  );
+  const goTab = useCallback((view: Tab) => setRoute({ view }), []);
 
   return (
     <div className="app">
@@ -30,8 +35,8 @@ export function App() {
           {TABS.map((t) => (
             <button
               key={t.id}
-              className={view === t.id ? 'active' : ''}
-              onClick={() => setView(t.id)}
+              className={route.view === t.id ? 'active' : ''}
+              onClick={() => goTab(t.id)}
             >
               {t.label}
             </button>
@@ -40,10 +45,13 @@ export function App() {
       </header>
 
       <main className="main">
-        <DependencyBanner health={health} />
-        {view === 'new' && <NewSplit health={health} onOpenProject={openProject} />}
-        {view === 'projects' && <ProjectsView />}
-        {view === 'settings' && <SettingsView health={health} />}
+        {route.view !== 'mixer' && <DependencyBanner health={health} />}
+        {route.view === 'new' && <NewSplit health={health} onOpenProject={openProject} />}
+        {route.view === 'projects' && <ProjectsView onOpenProject={openProject} />}
+        {route.view === 'settings' && <SettingsView health={health} />}
+        {route.view === 'mixer' && (
+          <MixerView projectId={route.projectId} onBack={() => goTab('projects')} />
+        )}
       </main>
     </div>
   );

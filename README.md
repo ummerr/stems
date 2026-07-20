@@ -5,8 +5,8 @@ bass, other — or just vocals + instrumental) for remixing. Powered by
 [Demucs](https://github.com/adefossez/demucs). Everything runs on your machine:
 **no cloud, no accounts, no uploads.**
 
-> Status: **Phase 2 (Separation) complete.** Import, split with Demucs, live
-> progress, and cancellation all work. Playback and export land in later phases.
+> Status: **Phase 3 (Playback) complete.** Import, split, and a synchronized
+> stem mixer all work. Export lands in the next phase.
 
 ## What works today
 
@@ -16,8 +16,17 @@ bass, other — or just vocals + instrumental) for remixing. Powered by
 - Watch a live Processing screen: stage indicator, elapsed time, and activity log.
 - **Cancel** an in-progress split — the Demucs process is terminated cleanly and
   no half-written stems are left behind.
-- Browse and delete previously imported projects (survives restarts).
+- **Mix the stems**: a synchronized player with play/pause, a global timeline and
+  seek, per-stem volume, mute, and solo, a reset button, and click-to-seek
+  waveforms for every track.
+- Audition the **original** track as an alternate source (it's never mixed into
+  the stems).
+- Browse, **reopen**, and delete previously imported projects (survives restarts).
 - A dependency banner tells you if FFmpeg or Demucs is missing.
+
+Playback decodes each stem into a single Web Audio graph and starts them on one
+shared clock, so stems stay sample-accurately in sync through seeks and while you
+toggle mute/solo. Waveforms are precomputed on the backend and cached per project.
 
 On Apple Silicon, separation uses the MPS (GPU) backend automatically, falling
 back to CPU if an operation isn't supported.

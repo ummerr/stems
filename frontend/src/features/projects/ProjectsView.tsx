@@ -14,7 +14,7 @@ const STATUS_LABEL: Record<string, string> = {
   interrupted: 'Interrupted',
 };
 
-export function ProjectsView() {
+export function ProjectsView({ onOpenProject }: { onOpenProject: (id: string) => void }) {
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -91,6 +91,11 @@ export function ProjectsView() {
                 <span className="faint">{formatDate(p.createdAt)}</span>
               </div>
               <div className="pr-actions">
+                {p.status === 'complete' && (
+                  <button className="btn btn-primary" onClick={() => onOpenProject(p.id)}>
+                    Open
+                  </button>
+                )}
                 <button className="btn btn-danger" onClick={() => void onDelete(p.id)}>
                   Delete
                 </button>
