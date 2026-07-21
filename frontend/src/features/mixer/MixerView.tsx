@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { ApiError, api } from '../../lib/api';
+import { useExport } from '../export/useExport';
 import { formatDuration } from '../../lib/format';
-import type { Project } from '../../types';
+import type { ExportFormat, Project } from '../../types';
 import { Waveform } from './Waveform';
 import { useTransport } from './useTransport';
 import './mixer.css';
@@ -72,6 +73,8 @@ export function MixerView({ projectId, onBack }: Props) {
 
 function Mixer({ project, onBack }: { project: Project; onBack: () => void }) {
   const t = useTransport(project);
+  const ex = useExport(project.id);
+  const [format, setFormat] = useState<ExportFormat>('wav');
   const progress = t.duration > 0 ? t.position / t.duration : 0;
 
   return (
@@ -83,15 +86,39 @@ function Mixer({ project, onBack }: { project: Project; onBack: () => void }) {
           </button>
           <h1 style={{ margin: 0 }}>{project.title}</h1>
         </div>
-        <button className="btn" disabled title="Export arrives in the next phase">
-          Export
-        </button>
+        <div className="export-controls">
+          <div className="format-toggle" role="group" aria-label="Export format">
+            {(['wav', 'mp3'] as ExportFormat[]).map((f) => (
+              <button
+                key={f}
+                className={format === f ? 'active' : ''}
+                onClick={() => setFormat(f)}
+              >
+                {f.toUpperCase()}
+              </button>
+            ))}
+          </div>
+          <button
+            className="btn"
+            disabled={ex.busy !== null || t.loading}
+            onClick={() => void ex.exportAll(format)}
+          >
+            {ex.busy === 'all' ? 'Exporting…' : 'Export all (ZIP)'}
+          </button>
+          <button
+            className="btn btn-primary"
+            disabled={ex.busy !== null || t.loading}
+            onClick={() => void ex.exportMix(format, t.stems)}
+          >
+            {ex.busy === 'mix' ? 'Exporting…' : 'Export mix'}
+          </button>
+        </div>
       </div>
 
-      {t.error && (
+      {(t.error || ex.error) && (
         <div className="banner banner-error" role="alert">
           <span aria-hidden>✕</span>
-          <div className="muted">{t.error}</div>
+          <div className="muted">{t.error ?? ex.error}</div>
         </div>
       )}
 
@@ -187,6 +214,15 @@ function Mixer({ project, onBack }: { project: Project; onBack: () => void }) {
                   title="Solo"
                 >
                   S
+                </button>
+                <button
+                  className="btn export-stem-btn"
+                  disabled={ex.busy !== null}
+                  onClick={() => void ex.exportStem(s.id, format)}
+                  title={`Export ${s.id} as ${format.toUpperCase()}`}
+                  aria-label={`Export ${s.id}`}
+                >
+                  {ex.busy === `stem:${s.id}` ? '…' : '↓'}
                 </button>
               </div>
             </div>

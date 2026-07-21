@@ -1,10 +1,13 @@
 import type {
   ApiErrorDetail,
+  ExportFormat,
+  ExportResponse,
   Health,
   JobResponse,
   Project,
   ProjectSummary,
   SeparationMode,
+  TrackMixSpec,
 } from '../types';
 
 /**
@@ -85,4 +88,35 @@ export const api = {
 
   cancelJob: (jobId: string) =>
     request<JobResponse>(`/api/jobs/${jobId}/cancel`, { method: 'POST' }),
+
+  exportStem: (projectId: string, stem: string, format: ExportFormat) =>
+    request<ExportResponse>(`/api/projects/${projectId}/exports/stem`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ stem, format }),
+    }),
+
+  exportAll: (projectId: string, format: ExportFormat) =>
+    request<ExportResponse>(`/api/projects/${projectId}/exports/all`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ format }),
+    }),
+
+  exportMix: (projectId: string, format: ExportFormat, tracks: Record<string, TrackMixSpec>) =>
+    request<ExportResponse>(`/api/projects/${projectId}/exports/mix`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ format, tracks }),
+    }),
 };
+
+/** Trigger a browser download for a completed export. */
+export function downloadExport(exp: ExportResponse): void {
+  const a = document.createElement('a');
+  a.href = exp.downloadUrl;
+  a.download = exp.filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}

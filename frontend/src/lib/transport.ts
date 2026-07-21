@@ -77,6 +77,24 @@ interface InternalTrack {
 
 const RAMP = 0.015; // seconds — short gain ramp to avoid clicks
 
+/**
+ * Fold the mixer's stem state (volume/mute/solo) into the per-track gain/muted
+ * map the export API expects. Solo is resolved here — the backend only sees
+ * gain + muted (spec §9). Original is never included in a stem mix.
+ */
+export function buildMixTracks(
+  stems: { id: string; volume: number; muted: boolean; solo: boolean }[],
+): Record<string, { gain: number; muted: boolean }> {
+  const inputs: GainInput[] = stems.map((s) => ({ ...s, isOriginal: false }));
+  const gains = computeGains(inputs, 'stems');
+  const out: Record<string, { gain: number; muted: boolean }> = {};
+  for (const s of stems) {
+    const g = gains[s.id] ?? 0;
+    out[s.id] = { gain: g, muted: g <= 0 };
+  }
+  return out;
+}
+
 export class TransportController {
   private ctx: AudioContext;
   private master: GainNode;

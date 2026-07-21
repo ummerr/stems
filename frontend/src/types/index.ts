@@ -78,6 +78,21 @@ export interface JobResponse {
   mode: SeparationMode | null;
 }
 
+export type ExportFormat = 'wav' | 'mp3';
+
+export interface TrackMixSpec {
+  gain: number;
+  muted: boolean;
+}
+
+export interface ExportResponse {
+  exportId: string;
+  filename: string;
+  sizeBytes: number;
+  format: string;
+  downloadUrl: string;
+}
+
 export interface ApiErrorDetail {
   message: string;
   reason: string | null;

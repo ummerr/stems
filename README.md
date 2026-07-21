@@ -5,8 +5,8 @@ bass, other — or just vocals + instrumental) for remixing. Powered by
 [Demucs](https://github.com/adefossez/demucs). Everything runs on your machine:
 **no cloud, no accounts, no uploads.**
 
-> Status: **Phase 3 (Playback) complete.** Import, split, and a synchronized
-> stem mixer all work. Export lands in the next phase.
+> Status: **Phase 4 (Export) complete.** Import, split, mix, and export all work.
+> Project history polish and settings land in the final phase.
 
 ## What works today
 
@@ -21,6 +21,9 @@ bass, other — or just vocals + instrumental) for remixing. Powered by
   waveforms for every track.
 - Audition the **original** track as an alternate source (it's never mixed into
   the stems).
+- **Export** a single stem, all stems as a ZIP, or a rendered custom mix that
+  respects your volume/mute/solo settings (clip-safe, original excluded), as
+  **WAV or MP3**.
 - Browse, **reopen**, and delete previously imported projects (survives restarts).
 - A dependency banner tells you if FFmpeg or Demucs is missing.
 
