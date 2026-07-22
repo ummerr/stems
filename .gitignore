@@ -34,3 +34,4 @@ frontend/dist/
 
 # Vercel (UI-preview deploy only — see README)
 .vercel
+frontend/tsconfig.tsbuildinfo
