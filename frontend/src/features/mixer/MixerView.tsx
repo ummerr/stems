@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ApiError, api } from '../../lib/api';
 import { ErrorPanel } from '../../components/ErrorPanel';
 import { useExport } from '../export/useExport';
@@ -6,6 +6,8 @@ import { formatDuration } from '../../lib/format';
 import type { ExportFormat, Project } from '../../types';
 import { Waveform } from './Waveform';
 import { useTransport } from './useTransport';
+import { applicablePresets, matchPreset, resolvePreset } from './presets';
+import { MIN_LOOP } from '../../lib/transport';
 import './mixer.css';
 
 const STEM_LABEL: Record<string, string> = {
@@ -15,6 +17,28 @@ const STEM_LABEL: Record<string, string> = {
   other: 'Other',
   instrumental: 'Instrumental',
 };
+
+// A colour per stem so a glance at the waveforms tells you which row is which.
+const STEM_COLOR: Record<string, string> = {
+  vocals: '#f0883e',
+  drums: '#e5534b',
+  bass: '#3fb950',
+  other: '#a371f7',
+  instrumental: '#2f81f7',
+};
+
+const SPEEDS = [0.5, 0.75, 1, 1.25];
+
+const SHORTCUTS: [string, string][] = [
+  ['Space', 'Play / pause'],
+  ['← / →', 'Back / forward 5 seconds'],
+  ['0', 'Jump to start'],
+  ['1 – 5', 'Solo that stem'],
+  ['O', 'A/B against the original'],
+  ['L', 'Clear the loop'],
+  ['R', 'Reset the mix'],
+  ['?', 'Toggle this panel'],
+];
 
 interface Props {
   projectId: string;
@@ -85,7 +109,103 @@ function Mixer({
   const t = useTransport(project);
   const ex = useExport(project.id);
   const [format, setFormat] = useState<ExportFormat>(defaultFormat);
+  const [showHelp, setShowHelp] = useState(false);
   const progress = t.duration > 0 ? t.position / t.duration : 0;
+
+  const stemIds = useMemo(() => t.stems.map((s) => s.id), [t.stems]);
+  const presets = useMemo(() => applicablePresets(stemIds), [stemIds]);
+  const activePreset = useMemo(() => {
+    const muted: Record<string, boolean> = {};
+    for (const s of t.stems) muted[s.id] = s.muted;
+    return matchPreset(muted, stemIds);
+  }, [t.stems, stemIds]);
+
+  const applyPreset = useCallback(
+    (presetId: string) => {
+      const preset = presets.find((p) => p.id === presetId);
+      if (!preset) return;
+      const target = resolvePreset(preset, stemIds);
+      // Presets speak in mutes; clear any solo so the two don't fight.
+      for (const s of t.stems) {
+        if (s.solo) t.setSolo(s.id, false);
+        t.setMuted(s.id, target[s.id] ?? false);
+      }
+      if (t.audition === 'original') t.setAudition('stems');
+    },
+    [presets, stemIds, t],
+  );
+
+  const loopFractions = useMemo(
+    () =>
+      t.loop && t.duration > 0
+        ? { start: t.loop.start / t.duration, end: t.loop.end / t.duration }
+        : null,
+    [t.loop, t.duration],
+  );
+
+  const selectRegion = useCallback(
+    (startFrac: number, endFrac: number) => {
+      if (t.duration <= 0) return;
+      t.setLoop({ start: startFrac * t.duration, end: endFrac * t.duration });
+      t.seek(startFrac * t.duration);
+    },
+    [t],
+  );
+
+  // --- Keyboard ---------------------------------------------------------
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const el = e.target as HTMLElement | null;
+      // Never hijack typing, and don't let Space double-fire on a focused control.
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return;
+      if (t.loading) return;
+
+      switch (e.key) {
+        case ' ':
+          e.preventDefault();
+          if (el?.tagName === 'BUTTON') el.blur();
+          t.toggle();
+          break;
+        case 'ArrowLeft':
+          e.preventDefault();
+          t.nudge(-5);
+          break;
+        case 'ArrowRight':
+          e.preventDefault();
+          t.nudge(5);
+          break;
+        case '0':
+          e.preventDefault();
+          t.seek(0);
+          break;
+        case 'o':
+        case 'O':
+          t.setAudition(t.audition === 'original' ? 'stems' : 'original');
+          break;
+        case 'l':
+        case 'L':
+          t.setLoop(null);
+          break;
+        case 'r':
+        case 'R':
+          t.reset();
+          break;
+        case '?':
+          setShowHelp((v) => !v);
+          break;
+        default: {
+          const n = Number(e.key);
+          if (Number.isInteger(n) && n >= 1 && n <= t.stems.length) {
+            const stem = t.stems[n - 1];
+            t.setSolo(stem.id, !stem.solo);
+          }
+        }
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [t]);
 
   return (
     <div className="mixer">
@@ -99,11 +219,7 @@ function Mixer({
         <div className="export-controls">
           <div className="format-toggle" role="group" aria-label="Export format">
             {(['wav', 'mp3'] as ExportFormat[]).map((f) => (
-              <button
-                key={f}
-                className={format === f ? 'active' : ''}
-                onClick={() => setFormat(f)}
-              >
+              <button key={f} className={format === f ? 'active' : ''} onClick={() => setFormat(f)}>
                 {f.toUpperCase()}
               </button>
             ))}
@@ -119,6 +235,7 @@ function Mixer({
             className="btn btn-primary"
             disabled={ex.busy !== null || t.loading}
             onClick={() => void ex.exportMix(format, t.stems)}
+            title="Bounce what you're hearing now into a single file"
           >
             {ex.busy === 'mix' ? 'Exporting…' : 'Export mix'}
           </button>
@@ -139,6 +256,7 @@ function Mixer({
           onClick={t.toggle}
           disabled={t.loading}
           aria-label={t.playing ? 'Pause' : 'Play'}
+          title={t.playing ? 'Pause (Space)' : 'Play (Space)'}
         >
           {t.playing ? '❚❚' : '▶'}
         </button>
@@ -156,7 +274,69 @@ function Mixer({
           onChange={(e) => t.seek(parseFloat(e.target.value))}
           aria-label="Seek"
         />
+        <div className="speed-group" role="group" aria-label="Playback speed">
+          {SPEEDS.map((s) => (
+            <button
+              key={s}
+              className={t.rate === s ? 'active' : ''}
+              onClick={() => t.setRate(s)}
+              disabled={t.loading}
+              title={`Play at ${s}× speed`}
+            >
+              {s}×
+            </button>
+          ))}
+        </div>
+        <button
+          className="btn help-btn"
+          onClick={() => setShowHelp((v) => !v)}
+          aria-expanded={showHelp}
+          title="Keyboard shortcuts"
+        >
+          ?
+        </button>
       </div>
+
+      {showHelp && (
+        <div className="card shortcuts" role="region" aria-label="Keyboard shortcuts">
+          {SHORTCUTS.map(([key, what]) => (
+            <div key={key} className="shortcut-row">
+              <kbd>{key}</kbd>
+              <span className="muted">{what}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {presets.length > 1 && (
+        <div className="presets card">
+          <span className="presets-label">Quick mix</span>
+          {presets.map((p) => (
+            <button
+              key={p.id}
+              className={`btn preset-btn ${activePreset?.id === p.id ? 'active' : ''}`}
+              onClick={() => applyPreset(p.id)}
+              disabled={t.loading}
+              title={p.hint}
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {t.loop && (
+        <div className="loop-bar card">
+          <span className="loop-badge">Loop</span>
+          <span className="mono">
+            {formatDuration(t.loop.start)} → {formatDuration(t.loop.end)}
+          </span>
+          <span className="faint">repeating this section</span>
+          <button className="btn" onClick={() => t.setLoop(null)} title="Clear the loop (L)">
+            Clear loop
+          </button>
+        </div>
+      )}
 
       {t.loading ? (
         <div className="card muted">Decoding audio…</div>
@@ -171,6 +351,8 @@ function Mixer({
                 track="original"
                 progress={progress}
                 onSeek={(f) => t.seek(f * t.duration)}
+                onSelectRegion={selectRegion}
+                loop={loopFractions}
                 dim={t.audition !== 'original'}
               />
             </div>
@@ -178,6 +360,7 @@ function Mixer({
               <button
                 className={`btn listen-btn ${t.audition === 'original' ? 'active' : ''}`}
                 onClick={() => t.setAudition(t.audition === 'original' ? 'stems' : 'original')}
+                title="A/B the untouched track against your mix (O)"
               >
                 {t.audition === 'original' ? 'Listening' : 'Listen'}
               </button>
@@ -185,55 +368,65 @@ function Mixer({
           </div>
 
           {/* Stems */}
-          {t.stems.map((s) => (
+          {t.stems.map((s, i) => (
             <div key={s.id} className={`track ${t.audition === 'original' ? 'stem-dimmed' : ''}`}>
-              <div className="track-label">{STEM_LABEL[s.id] ?? s.id}</div>
+              <div className="track-label">
+                <span className="stem-dot" style={{ background: STEM_COLOR[s.id] ?? '#6d8cff' }} />
+                {STEM_LABEL[s.id] ?? s.id}
+              </div>
               <div className="track-wave">
                 <Waveform
                   projectId={project.id}
                   track={s.id}
                   progress={progress}
                   onSeek={(f) => t.seek(f * t.duration)}
-                  dim={t.audition === 'original'}
+                  onSelectRegion={selectRegion}
+                  loop={loopFractions}
+                  color={STEM_COLOR[s.id]}
+                  dim={t.audition === 'original' || s.muted}
                 />
               </div>
               <div className="track-controls">
-                <input
-                  className="volume"
-                  type="range"
-                  min={0}
-                  max={1.5}
-                  step={0.01}
-                  value={s.volume}
-                  onChange={(e) => t.setVolume(s.id, parseFloat(e.target.value))}
-                  aria-label={`${s.id} volume`}
-                />
+                <div className="volume-group">
+                  <input
+                    className="volume"
+                    type="range"
+                    min={0}
+                    max={1.5}
+                    step={0.01}
+                    value={s.volume}
+                    onChange={(e) => t.setVolume(s.id, parseFloat(e.target.value))}
+                    aria-label={`${s.id} volume`}
+                    title="Volume"
+                  />
+                  <span className="mono volume-readout">{Math.round(s.volume * 100)}%</span>
+                </div>
                 <button
                   className={`btn toggle-btn ${s.muted ? 'active-mute' : ''}`}
                   onClick={() => t.setMuted(s.id, !s.muted)}
                   aria-pressed={s.muted}
                   aria-label={`Mute ${s.id}`}
-                  title="Mute"
+                  title={s.muted ? `Unmute ${STEM_LABEL[s.id] ?? s.id}` : `Silence this stem`}
                 >
-                  M
+                  Mute
                 </button>
                 <button
                   className={`btn toggle-btn ${s.solo ? 'active-solo' : ''}`}
                   onClick={() => t.setSolo(s.id, !s.solo)}
                   aria-pressed={s.solo}
                   aria-label={`Solo ${s.id}`}
-                  title="Solo"
+                  title={`Hear this stem on its own (${i + 1})`}
                 >
-                  S
+                  Solo
                 </button>
                 <button
                   className="btn export-stem-btn"
                   disabled={ex.busy !== null}
                   onClick={() => void ex.exportStem(s.id, format)}
-                  title={`Export ${s.id} as ${format.toUpperCase()}`}
+                  title={`Download just this stem as ${format.toUpperCase()}`}
                   aria-label={`Export ${s.id}`}
                 >
-                  {ex.busy === `stem:${s.id}` ? '…' : '↓'}
+                  {ex.busy === `stem:${s.id}` ? '…' : 'Save'}
                 </button>
               </div>
             </div>
@@ -242,13 +435,13 @@ function Mixer({
       )}
 
       <div className="mixer-footer">
-        <button className="btn" onClick={t.reset} disabled={t.loading}>
+        <button className="btn" onClick={t.reset} disabled={t.loading} title="Back to the full mix (R)">
           Reset mix
         </button>
         <span className="faint" style={{ marginLeft: 12 }}>
           {t.audition === 'original'
-            ? 'Auditioning the original — stems are muted.'
-            : 'Mixing stems. The original is an alternate audition source.'}
+            ? 'Auditioning the original — your stem mix is muted.'
+            : `Drag across any waveform to loop a section (min ${MIN_LOOP}s). Press ? for shortcuts.`}
         </span>
       </div>
     </div>

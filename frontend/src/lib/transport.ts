@@ -28,6 +28,14 @@ export interface TrackState {
 
 export const ORIGINAL_ID = '__original__';
 
+/** An A–B region to loop over, in seconds. `end` is always > `start`. */
+export interface LoopRegion {
+  start: number;
+  end: number;
+}
+
+export const MIN_LOOP = 0.25; // seconds — below this a drag is treated as a seek
+
 export interface GainInput {
   id: string;
   volume: number;
@@ -107,6 +115,8 @@ export class TransportController {
   private pausedPosition = 0;
   private _duration = 0;
   private audition: Audition = 'stems';
+  private _rate = 1;
+  private _loop: LoopRegion | null = null;
 
   onTick: ((position: number, duration: number, playing: boolean) => void) | null = null;
   onEnded: (() => void) | null = null;
@@ -152,6 +162,10 @@ export class TransportController {
     if (this.ctx.state === 'suspended') await this.ctx.resume();
     let offset = this.pausedPosition;
     if (offset >= this._duration) offset = 0; // restart from top if at end
+    // Pressing play with the playhead outside an active loop drops it into the region.
+    if (this._loop && (offset < this._loop.start || offset >= this._loop.end)) {
+      offset = this._loop.start;
+    }
     this.startSources(offset);
     this.playing = true;
     this.startCtxTime = this.ctx.currentTime;
@@ -193,7 +207,8 @@ export class TransportController {
 
   getPosition(): number {
     if (!this.playing) return this.pausedPosition;
-    const pos = this.startOffset + (this.ctx.currentTime - this.startCtxTime);
+    // Sources run at `_rate`, so wall-clock elapsed maps to rate-scaled media time.
+    const pos = this.startOffset + (this.ctx.currentTime - this.startCtxTime) * this._rate;
     return Math.min(pos, this._duration);
   }
 
@@ -234,6 +249,47 @@ export class TransportController {
 
   getAudition(): Audition {
     return this.audition;
+  }
+
+  /** Playback speed. Sources can't be re-rated in place without drift, so a live
+   *  change re-anchors the clock at the current position. */
+  setRate(rate: number): void {
+    const next = Math.max(0.25, Math.min(rate, 2));
+    if (next === this._rate) return;
+    const pos = this.getPosition();
+    this._rate = next;
+    if (this.playing) {
+      this.stopSources();
+      this.startSources(pos);
+      this.startCtxTime = this.ctx.currentTime;
+      this.startOffset = pos;
+    } else {
+      this.pausedPosition = pos;
+    }
+    this.emitTick();
+  }
+
+  get rate(): number {
+    return this._rate;
+  }
+
+  /** Set (or clear, with null) the A–B loop region. Regions shorter than
+   *  MIN_LOOP are rejected so a stray click can't trap playback. */
+  setLoop(region: LoopRegion | null): void {
+    if (!region) {
+      this._loop = null;
+      this.emitTick();
+      return;
+    }
+    const start = Math.max(0, Math.min(region.start, this._duration));
+    const end = Math.max(0, Math.min(region.end, this._duration));
+    if (end - start < MIN_LOOP) return;
+    this._loop = { start, end };
+    this.emitTick();
+  }
+
+  get loop(): LoopRegion | null {
+    return this._loop;
   }
 
   reset(): void {
@@ -296,6 +352,7 @@ export class TransportController {
       src.buffer = t.buffer;
       src.connect(t.gain);
       t.source = src;
+      src.playbackRate.value = this._rate;
       const startOffset = Math.min(offset, Math.max(0, t.buffer.duration - 0.001));
       src.start(startAt, startOffset);
     }
@@ -319,6 +376,13 @@ export class TransportController {
   private tick = (): void => {
     if (!this.playing) return;
     const pos = this.getPosition();
+    // Loop wrap takes priority over end-of-track so a region at the very end
+    // keeps cycling instead of stopping.
+    if (this._loop && pos >= this._loop.end) {
+      this.seek(this._loop.start);
+      this.raf = requestAnimationFrame(this.tick);
+      return;
+    }
     if (pos >= this._duration) {
       this.stopSources();
       this.playing = false;

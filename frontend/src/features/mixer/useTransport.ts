@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ORIGINAL_ID, TransportController, type Audition, type TrackState } from '../../lib/transport';
+import {
+  ORIGINAL_ID,
+  TransportController,
+  type Audition,
+  type LoopRegion,
+  type TrackState,
+} from '../../lib/transport';
 import type { Project } from '../../types';
 
 export interface TransportApi {
@@ -11,12 +17,17 @@ export interface TransportApi {
   audition: Audition;
   stems: TrackState[];
   original: TrackState | null;
+  rate: number;
+  loop: LoopRegion | null;
   toggle: () => void;
   seek: (pos: number) => void;
+  nudge: (delta: number) => void;
   setVolume: (id: string, v: number) => void;
   setMuted: (id: string, m: boolean) => void;
   setSolo: (id: string, s: boolean) => void;
   setAudition: (mode: Audition) => void;
+  setRate: (rate: number) => void;
+  setLoop: (region: LoopRegion | null) => void;
   reset: () => void;
 }
 
@@ -32,6 +43,8 @@ export function useTransport(project: Project): TransportApi {
   const [stems, setStems] = useState<TrackState[]>([]);
   const [original, setOriginal] = useState<TrackState | null>(null);
   const [audition, setAuditionState] = useState<Audition>('stems');
+  const [rate, setRateState] = useState(1);
+  const [loop, setLoopState] = useState<LoopRegion | null>(null);
 
   const sync = useCallback(() => {
     const c = ctrlRef.current;
@@ -39,6 +52,8 @@ export function useTransport(project: Project): TransportApi {
     setStems(c.getStates());
     setOriginal(c.getOriginalState());
     setAuditionState(c.getAudition());
+    setRateState(c.rate);
+    setLoopState(c.loop);
   }, []);
 
   useEffect(() => {
@@ -109,6 +124,24 @@ export function useTransport(project: Project): TransportApi {
     },
     [sync],
   );
+  const setRate = useCallback(
+    (r: number) => {
+      ctrlRef.current?.setRate(r);
+      sync();
+    },
+    [sync],
+  );
+  const setLoop = useCallback(
+    (region: LoopRegion | null) => {
+      ctrlRef.current?.setLoop(region);
+      sync();
+    },
+    [sync],
+  );
+  const nudge = useCallback((delta: number) => {
+    const c = ctrlRef.current;
+    if (c) c.seek(c.getPosition() + delta);
+  }, []);
   const reset = useCallback(() => {
     ctrlRef.current?.reset();
     sync();
@@ -123,12 +156,17 @@ export function useTransport(project: Project): TransportApi {
     audition,
     stems,
     original,
+    rate,
+    loop,
     toggle,
     seek,
+    nudge,
     setVolume,
     setMuted,
     setSolo,
     setAudition,
+    setRate,
+    setLoop,
     reset,
   };
 }

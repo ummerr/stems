@@ -39,10 +39,146 @@
 }
 
 .export-stem-btn {
-  width: 32px;
+  height: 30px;
+  padding: 0 10px;
+  font-weight: 600;
+  font-size: 12px;
+}
+
+/* --- Speed + help, in the transport bar --------------------------------- */
+.speed-group {
+  display: inline-flex;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  overflow: hidden;
+  flex: none;
+}
+
+.speed-group button {
+  background: var(--bg-elev);
+  border: none;
+  color: var(--text-dim);
+  padding: 6px 9px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.speed-group button.active {
+  background: var(--accent);
+  color: #0b0d12;
+}
+
+.help-btn {
+  width: 30px;
   height: 30px;
   padding: 0;
   font-weight: 700;
+  flex: none;
+}
+
+/* --- Shortcut panel ----------------------------------------------------- */
+.shortcuts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 8px 20px;
+  margin-bottom: 16px;
+  padding: 14px 16px;
+}
+
+.shortcut-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.shortcuts kbd {
+  min-width: 48px;
+  text-align: center;
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 11px;
+  padding: 3px 6px;
+  border: 1px solid var(--border-strong);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--bg-elev-2);
+  color: var(--text);
+}
+
+/* --- Quick-mix presets -------------------------------------------------- */
+.presets {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 16px;
+  margin-bottom: 12px;
+}
+
+.presets-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-dim);
+  margin-right: 4px;
+}
+
+.preset-btn {
+  font-size: 12px;
+  padding: 6px 12px;
+}
+
+.preset-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #0b0d12;
+}
+
+/* --- Loop bar ----------------------------------------------------------- */
+.loop-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  margin-bottom: 12px;
+  border-color: var(--warn);
+}
+
+.loop-bar .btn {
+  margin-left: auto;
+}
+
+.loop-badge {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: var(--warn);
+  color: #0b0d12;
+}
+
+/* --- Track bits --------------------------------------------------------- */
+.stem-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 7px;
+  vertical-align: middle;
+}
+
+.volume-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.volume-readout {
+  font-size: 11px;
+  color: var(--text-dim);
+  min-width: 34px;
+  text-align: right;
 }
 
 @media (max-width: 720px) {
@@ -125,7 +261,9 @@
   width: 100%;
   height: 100%;
   display: block;
-  cursor: pointer;
+  /* text cursor signals "drag to select a region", not just "click" */
+  cursor: text;
+  touch-action: none;
 }
 
 .track-controls {
@@ -139,10 +277,9 @@
 }
 
 .toggle-btn {
-  width: 32px;
   height: 30px;
-  padding: 0;
-  font-weight: 700;
+  padding: 0 11px;
+  font-weight: 600;
   font-size: 12px;
 }
 
