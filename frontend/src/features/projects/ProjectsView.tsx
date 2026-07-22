@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { api } from '../../lib/api';
+import { ApiError, api } from '../../lib/api';
 import { formatBytes, formatDate, formatDuration } from '../../lib/format';
 import type { ProjectSummary } from '../../types';
 import './projects.css';
+
+const RETRYABLE = new Set(['failed', 'cancelled', 'interrupted']);
 
 const STATUS_LABEL: Record<string, string> = {
   imported: 'Imported',
@@ -43,6 +45,26 @@ export function ProjectsView({ onOpenProject }: { onOpenProject: (id: string) =>
     },
     [refresh],
   );
+
+  const onRetry = useCallback(
+    async (id: string) => {
+      try {
+        await api.retrySeparation(id);
+        void refresh();
+      } catch (e) {
+        setError(e instanceof ApiError ? e.detail.message : 'Retry failed');
+      }
+    },
+    [refresh],
+  );
+
+  const onReveal = useCallback(async (id: string) => {
+    try {
+      await api.revealProject(id);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.detail.message : 'Could not reveal folder');
+    }
+  }, []);
 
   return (
     <div>
@@ -96,6 +118,14 @@ export function ProjectsView({ onOpenProject }: { onOpenProject: (id: string) =>
                     Open
                   </button>
                 )}
+                {RETRYABLE.has(p.status) && (
+                  <button className="btn" onClick={() => void onRetry(p.id)}>
+                    Retry
+                  </button>
+                )}
+                <button className="btn" onClick={() => void onReveal(p.id)} title="Reveal in Finder">
+                  Reveal
+                </button>
                 <button className="btn btn-danger" onClick={() => void onDelete(p.id)}>
                   Delete
                 </button>

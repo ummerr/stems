@@ -7,7 +7,9 @@ import type {
   Project,
   ProjectSummary,
   SeparationMode,
+  SettingsInfo,
   TrackMixSpec,
+  UserSettings,
 } from '../types';
 
 /**
@@ -76,6 +78,30 @@ export const api = {
 
   deleteProject: (id: string) =>
     request<void>(`/api/projects/${id}`, { method: 'DELETE' }),
+
+  retrySeparation: (projectId: string, mode?: SeparationMode) =>
+    request<JobResponse>(`/api/projects/${projectId}/retry`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(mode ? { mode } : {}),
+    }),
+
+  revealProject: (projectId: string) =>
+    request<{ revealed: boolean }>(`/api/projects/${projectId}/reveal`, { method: 'POST' }),
+
+  getSettings: () => request<SettingsInfo>('/api/settings'),
+
+  updateSettings: (settings: UserSettings) =>
+    request<SettingsInfo>('/api/settings', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(settings),
+    }),
+
+  clearCache: () => request<{ freedBytes: number }>('/api/settings/clear-cache', { method: 'POST' }),
+
+  revealDataFolder: () =>
+    request<{ revealed: boolean }>('/api/settings/reveal', { method: 'POST' }),
 
   startSeparation: (projectId: string, mode: SeparationMode) =>
     request<JobResponse>(`/api/projects/${projectId}/separate`, {

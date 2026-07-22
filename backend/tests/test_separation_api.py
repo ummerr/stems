@@ -83,6 +83,44 @@ def test_get_unknown_job_404(ctx):
     assert r.status_code == 404
 
 
+def test_retry_failed_project(ctx):
+    client, store, manager = ctx
+    from app.schemas.project import ProjectStatus, SeparationMode
+
+    p = _make_project(store)
+    p.status = ProjectStatus.failed
+    p.separationMode = SeparationMode.four_stem
+    p.error = "boom"
+    store.save(p)
+
+    r = client.post(f"/api/projects/{p.id}/retry", json={})
+    assert r.status_code == 202
+    body = r.json()
+    assert body["projectId"] == p.id
+    assert body["mode"] == "four_stem"  # reused the project's mode
+
+
+def test_retry_unknown_project_404(ctx):
+    client, _, _ = ctx
+    r = client.post(
+        "/api/projects/123e4567-e89b-12d3-a456-426614174000/retry", json={}
+    )
+    assert r.status_code == 404
+
+
+def test_retry_missing_source_400(ctx):
+    client, store, _ = ctx
+    from app.schemas.project import ProjectStatus, SeparationMode
+
+    p = store.create(title="NoSrc", source_filename="x.wav", source_suffix=".wav")
+    # No source file written.
+    p.status = ProjectStatus.failed
+    p.separationMode = SeparationMode.four_stem
+    store.save(p)
+    r = client.post(f"/api/projects/{p.id}/retry", json={})
+    assert r.status_code == 400
+
+
 def test_sse_events_stream_to_completion(ctx):
     client, store, manager = ctx
     p = _make_project(store)

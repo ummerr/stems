@@ -80,6 +80,18 @@ export interface JobResponse {
 
 export type ExportFormat = 'wav' | 'mp3';
 
+export interface UserSettings {
+  defaultSeparationMode: SeparationMode;
+  defaultExportFormat: ExportFormat;
+  copySourceIntoProject: boolean;
+  maxConcurrentJobs: number;
+}
+
+export interface SettingsInfo extends UserSettings {
+  projectStorageDirectory: string;
+  dataDirectory: string;
+}
+
 export interface TrackMixSpec {
   gain: number;
   muted: boolean;

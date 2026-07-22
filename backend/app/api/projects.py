@@ -6,6 +6,7 @@ from app.schemas.errors import ErrorDetail
 from app.schemas.project import Project, ProjectSummary
 from app.services.import_service import ImportError_, import_audio
 from app.services.project_store import ProjectNotFoundError, get_project_store
+from app.services.reveal import RevealError, reveal_path
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
 
@@ -59,6 +60,22 @@ def delete_project(project_id: str) -> None:
         get_project_store().delete(project_id)
     except ProjectNotFoundError:
         raise HTTPException(status_code=404, detail=_err("Project not found.")) from None
+
+
+@router.post("/{project_id}/reveal")
+def reveal_project(project_id: str) -> dict:
+    store = get_project_store()
+    try:
+        project_dir = store.project_dir(project_id)
+    except ProjectNotFoundError:
+        raise HTTPException(status_code=404, detail=_err("Project not found.")) from None
+    if not project_dir.exists():
+        raise HTTPException(status_code=404, detail=_err("Project folder not found."))
+    try:
+        reveal_path(project_dir)
+    except RevealError as exc:
+        raise HTTPException(status_code=400, detail=_err(str(exc))) from exc
+    return {"revealed": True}
 
 
 def _err(message: str, reason: str | None = None, next_action: str | None = None) -> dict:

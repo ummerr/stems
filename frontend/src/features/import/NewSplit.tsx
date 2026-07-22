@@ -1,25 +1,25 @@
 import { useCallback, useState } from 'react';
 import { ApiError, api } from '../../lib/api';
+import { ErrorPanel } from '../../components/ErrorPanel';
 import { ProcessingView } from '../jobs/ProcessingView';
-import type { Health, Project, SeparationMode } from '../../types';
+import type { ApiErrorDetail, Health, Project, SeparationMode } from '../../types';
 import { ImportView } from './ImportView';
 
-type Flow =
-  | { step: 'import' }
-  | { step: 'processing'; project: Project; jobId: string };
+type Flow = { step: 'import' } | { step: 'processing'; project: Project; jobId: string };
 
 interface Props {
   health: Health | null;
+  defaultMode?: SeparationMode;
   onOpenProject: (projectId: string) => void;
 }
 
 /**
  * Orchestrates the New Split flow: import a file, kick off separation, then hand
- * over to the Processing screen. Completion routes on to the mixer (Phase 3).
+ * over to the Processing screen. Completion routes on to the mixer.
  */
-export function NewSplit({ health, onOpenProject }: Props) {
+export function NewSplit({ health, defaultMode, onOpenProject }: Props) {
   const [flow, setFlow] = useState<Flow>({ step: 'import' });
-  const [startError, setStartError] = useState<string | null>(null);
+  const [startError, setStartError] = useState<ApiErrorDetail | string | null>(null);
 
   const start = useCallback(async (project: Project, mode: SeparationMode) => {
     setStartError(null);
@@ -27,13 +27,9 @@ export function NewSplit({ health, onOpenProject }: Props) {
       const job = await api.startSeparation(project.id, mode);
       setFlow({ step: 'processing', project, jobId: job.id });
     } catch (e) {
-      const msg =
-        e instanceof ApiError
-          ? [e.detail.message, e.detail.nextAction].filter(Boolean).join(' ')
-          : e instanceof Error
-            ? e.message
-            : 'Could not start separation';
-      setStartError(msg);
+      setStartError(
+        e instanceof ApiError ? e.detail : e instanceof Error ? e.message : 'Could not start',
+      );
     }
   }, []);
 
@@ -57,15 +53,13 @@ export function NewSplit({ health, onOpenProject }: Props) {
   return (
     <div>
       {startError && (
-        <div className="banner banner-error" role="alert">
-          <span aria-hidden>✕</span>
-          <div>
-            <div className="banner-title">Could not start separation</div>
-            <div className="muted">{startError}</div>
-          </div>
-        </div>
+        <ErrorPanel
+          title="Could not start separation"
+          detail={startError}
+          onDismiss={() => setStartError(null)}
+        />
       )}
-      <ImportView health={health} onStart={start} />
+      <ImportView health={health} defaultMode={defaultMode} onStart={start} />
     </div>
   );
 }

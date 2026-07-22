@@ -226,8 +226,11 @@ def get_job_manager() -> JobManager:
     global _manager
     if _manager is None:
         from app.services.demucs_engine import DemucsSeparationEngine
+        from app.services.settings_store import get_settings_store
 
-        _manager = JobManager(engine=DemucsSeparationEngine())
+        # Concurrency comes from persisted settings; applied at first use / restart.
+        max_jobs = get_settings_store().load().maxConcurrentJobs
+        _manager = JobManager(engine=DemucsSeparationEngine(), max_concurrent=max_jobs)
     return _manager
 
 

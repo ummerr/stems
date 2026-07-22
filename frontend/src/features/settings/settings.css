@@ -1,0 +1,107 @@
+.settings-card {
+  margin-bottom: 16px;
+}
+
+.settings-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.settings-row:last-child {
+  border-bottom: none;
+}
+
+.settings-row-label {
+  font-weight: 500;
+  max-width: 60%;
+}
+
+.settings-hint {
+  font-weight: 400;
+  margin-top: 3px;
+  font-size: 12px;
+}
+
+.settings-row-control {
+  display: flex;
+  align-items: center;
+}
+
+.seg {
+  display: inline-flex;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.seg button {
+  background: var(--bg-elev);
+  border: none;
+  color: var(--text-dim);
+  padding: 7px 14px;
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.seg button.active {
+  background: var(--accent);
+  color: #0b0d12;
+}
+
+.num-input {
+  width: 60px;
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+  border-radius: var(--radius);
+  padding: 6px 10px;
+  font-family: inherit;
+}
+
+.path {
+  font-family: var(--mono);
+  background: var(--bg);
+  padding: 3px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  word-break: break-all;
+}
+
+.storage-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.ok-inline {
+  color: var(--ok);
+  font-weight: 600;
+}
+
+.dep-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.dep-row:last-child {
+  border-bottom: none;
+}
+
+.dep-ok {
+  color: var(--ok);
+  font-weight: 700;
+}
+
+.dep-bad {
+  color: var(--danger);
+  font-weight: 700;
+}

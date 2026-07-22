@@ -2,6 +2,7 @@
 /data/projects/*
 /data/cache/*
 /data/logs/*
+/data/settings.json
 !/data/projects/.gitkeep
 !/data/cache/.gitkeep
 !/data/logs/.gitkeep

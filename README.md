@@ -5,8 +5,8 @@ bass, other — or just vocals + instrumental) for remixing. Powered by
 [Demucs](https://github.com/adefossez/demucs). Everything runs on your machine:
 **no cloud, no accounts, no uploads.**
 
-> Status: **Phase 4 (Export) complete.** Import, split, mix, and export all work.
-> Project history polish and settings land in the final phase.
+> Status: **Phase 5 (Settings & polish) complete.** Import, split, mix, export,
+> project history, settings, and error recovery all work.
 
 ## What works today
 
@@ -24,8 +24,13 @@ bass, other — or just vocals + instrumental) for remixing. Powered by
 - **Export** a single stem, all stems as a ZIP, or a rendered custom mix that
   respects your volume/mute/solo settings (clip-safe, original excluded), as
   **WAV or MP3**.
-- Browse, **reopen**, and delete previously imported projects (survives restarts).
-- A dependency banner tells you if FFmpeg or Demucs is missing.
+- Browse, **reopen**, and delete previously imported projects (survives restarts),
+  and reveal a project's folder in Finder.
+- **Retry** a split that failed, was cancelled, or was interrupted by a restart.
+- A **Settings** screen for the default separation mode and export format, how
+  many splits run at once, where your data lives, and a cache cleaner.
+- A dependency banner tells you if FFmpeg or Demucs is missing, and errors come
+  with a plain-language reason and a suggested next step.
 
 Playback decodes each stem into a single Web Audio graph and starts them on one
 shared clock, so stems stay sample-accurately in sync through seeks and while you
@@ -83,11 +88,14 @@ Everything is under `data/` in the repo (gitignored):
 data/projects/<project-id>/
   project.json        # source of truth for this project
   source/original.*   # your imported file
-  stems/              # generated stems (later phases)
-  waveform/           # cached waveform peaks (later phases)
-  exports/            # exported files (later phases)
+  stems/              # generated stems (vocals/drums/bass/other or vocals/instrumental)
+  waveform/           # cached waveform peaks
+  exports/            # rendered exports, kept until you delete the project
   logs/separation.log # per-job log, preserved on failure
 ```
+
+User settings persist in `data/settings.json`. "Clear cache" (Settings) removes
+regenerable waveform caches; your stems, exports, and sources are kept.
 
 `project.json` is the single source of truth — there is no database. Deleting a
 project is just removing its directory.
@@ -98,7 +106,21 @@ project is just removing its directory.
   (argument arrays, never shell strings) behind service interfaces. Bound to
   `127.0.0.1` only.
 - **Frontend:** React + TypeScript + Vite. The Web Audio API drives synchronized
-  stem playback (later phase). The dev server proxies `/api` to the backend.
+  stem playback. The dev server proxies `/api` to the backend.
+
+## Trying it out
+
+Any audio file you already have works — drag an MP3 or WAV onto the New Split
+screen. If you'd like a quick synthetic test file:
+
+```bash
+ffmpeg -f lavfi -i "sine=frequency=220:duration=15" -f lavfi \
+  -i "sine=frequency=440:duration=15" -filter_complex "[0][1]amerge=inputs=2" \
+  -ac 2 sample.mp3
+```
+
+Then: import `sample.mp3` → pick 4 stems → Start → play the stems, mute/solo,
+seek, and export a mix.
 
 ## Troubleshooting
 
@@ -107,6 +129,8 @@ project is just removing its directory.
 - **"Could not reach the Stems backend"** — the backend isn't running. Use `make dev`.
 - **First split is slow** — Demucs downloads model weights on first use and loads
   PyTorch; later runs are faster.
+- **A split says "Interrupted"** — the backend restarted mid-job. Use **Retry** on
+  the project.
 
 ## Privacy
 

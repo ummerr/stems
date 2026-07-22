@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 
 from app.schemas.errors import ErrorDetail
-from app.schemas.job import JobResponse, SeparateRequest
+from app.schemas.job import JobResponse, RetryRequest, SeparateRequest
 from app.services.job_manager import DuplicateJobError, Job, get_job_manager
 from app.services.project_store import ProjectNotFoundError, get_project_store
 
@@ -49,6 +49,40 @@ def start_separation(project_id: str, req: SeparateRequest) -> JobResponse:
                 reason="Only one split can run per project at a time.",
                 next_action="Wait for it to finish, or cancel it first.",
             ),
+        ) from None
+    return _job_response(job)
+
+
+@router.post("/projects/{project_id}/retry", response_model=JobResponse, status_code=202)
+def retry_separation(project_id: str, req: RetryRequest) -> JobResponse:
+    """Re-run separation for a project that failed, was cancelled, or interrupted."""
+    store = get_project_store()
+    try:
+        project = store.get(project_id)
+    except ProjectNotFoundError:
+        raise HTTPException(status_code=404, detail=_err("Project not found.")) from None
+
+    source = store.asset_path(project_id, project.sourcePath)
+    if not source.exists():
+        raise HTTPException(
+            status_code=400,
+            detail=_err(
+                "The original audio for this project is missing.",
+                next_action="Re-import the song to split it again.",
+            ),
+        )
+
+    mode = req.mode or project.separationMode
+    if mode is None:
+        raise HTTPException(status_code=400, detail=_err("No separation mode to retry with."))
+
+    manager = get_job_manager()
+    try:
+        job = manager.submit_separation(project_id, mode)
+    except DuplicateJobError:
+        raise HTTPException(
+            status_code=409,
+            detail=_err("A separation is already in progress for this song."),
         ) from None
     return _job_response(job)
 

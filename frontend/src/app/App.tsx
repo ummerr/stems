@@ -5,6 +5,7 @@ import { MixerView } from '../features/mixer/MixerView';
 import { ProjectsView } from '../features/projects/ProjectsView';
 import { SettingsView } from '../features/settings/SettingsView';
 import { useHealth } from '../hooks/useHealth';
+import { useSettings } from '../hooks/useSettings';
 
 type Tab = 'new' | 'projects' | 'settings';
 type Route = { view: Tab } | { view: 'mixer'; projectId: string };
@@ -18,6 +19,7 @@ const TABS: { id: Tab; label: string }[] = [
 export function App() {
   const [route, setRoute] = useState<Route>({ view: 'new' });
   const { health } = useHealth();
+  const settings = useSettings();
 
   const openProject = useCallback(
     (projectId: string) => setRoute({ view: 'mixer', projectId }),
@@ -46,11 +48,21 @@ export function App() {
 
       <main className="main">
         {route.view !== 'mixer' && <DependencyBanner health={health} />}
-        {route.view === 'new' && <NewSplit health={health} onOpenProject={openProject} />}
+        {route.view === 'new' && (
+          <NewSplit
+            health={health}
+            defaultMode={settings?.defaultSeparationMode}
+            onOpenProject={openProject}
+          />
+        )}
         {route.view === 'projects' && <ProjectsView onOpenProject={openProject} />}
         {route.view === 'settings' && <SettingsView health={health} />}
         {route.view === 'mixer' && (
-          <MixerView projectId={route.projectId} onBack={() => goTab('projects')} />
+          <MixerView
+            projectId={route.projectId}
+            defaultFormat={settings?.defaultExportFormat}
+            onBack={() => goTab('projects')}
+          />
         )}
       </main>
     </div>

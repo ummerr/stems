@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ApiError, api } from '../../lib/api';
+import { ErrorPanel } from '../../components/ErrorPanel';
 import { useExport } from '../export/useExport';
 import { formatDuration } from '../../lib/format';
 import type { ExportFormat, Project } from '../../types';
@@ -17,10 +18,11 @@ const STEM_LABEL: Record<string, string> = {
 
 interface Props {
   projectId: string;
+  defaultFormat?: ExportFormat;
   onBack: () => void;
 }
 
-export function MixerView({ projectId, onBack }: Props) {
+export function MixerView({ projectId, defaultFormat = 'wav', onBack }: Props) {
   const [project, setProject] = useState<Project | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -68,13 +70,21 @@ export function MixerView({ projectId, onBack }: Props) {
     );
   }
 
-  return <Mixer project={project} onBack={onBack} />;
+  return <Mixer project={project} defaultFormat={defaultFormat} onBack={onBack} />;
 }
 
-function Mixer({ project, onBack }: { project: Project; onBack: () => void }) {
+function Mixer({
+  project,
+  defaultFormat,
+  onBack,
+}: {
+  project: Project;
+  defaultFormat: ExportFormat;
+  onBack: () => void;
+}) {
   const t = useTransport(project);
   const ex = useExport(project.id);
-  const [format, setFormat] = useState<ExportFormat>('wav');
+  const [format, setFormat] = useState<ExportFormat>(defaultFormat);
   const progress = t.duration > 0 ? t.position / t.duration : 0;
 
   return (
@@ -116,10 +126,11 @@ function Mixer({ project, onBack }: { project: Project; onBack: () => void }) {
       </div>
 
       {(t.error || ex.error) && (
-        <div className="banner banner-error" role="alert">
-          <span aria-hidden>✕</span>
-          <div className="muted">{t.error ?? ex.error}</div>
-        </div>
+        <ErrorPanel
+          title={t.error ? 'Could not load audio' : 'Export failed'}
+          detail={(t.error ?? ex.error) as string}
+          onDismiss={t.error ? undefined : ex.clearError}
+        />
       )}
 
       <div className="transport card">

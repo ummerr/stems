@@ -1,22 +1,24 @@
 import { useCallback, useRef, useState } from 'react';
 import { ApiError, api } from '../../lib/api';
+import { ErrorPanel } from '../../components/ErrorPanel';
 import { formatBytes, formatDuration } from '../../lib/format';
-import type { Health, Project, SeparationMode } from '../../types';
+import type { ApiErrorDetail, Health, Project, SeparationMode } from '../../types';
 import './import.css';
 
 const SUPPORTED = '.mp3,.wav,.m4a,.flac,.aif,.aiff';
 
 interface Props {
   health: Health | null;
+  defaultMode?: SeparationMode;
   onStart: (project: Project, mode: SeparationMode) => void;
 }
 
-export function ImportView({ health, onStart }: Props) {
+export function ImportView({ health, defaultMode = 'four_stem', onStart }: Props) {
   const [dragOver, setDragOver] = useState(false);
   const [importing, setImporting] = useState(false);
   const [project, setProject] = useState<Project | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [mode, setMode] = useState<SeparationMode>('four_stem');
+  const [error, setError] = useState<ApiErrorDetail | string | null>(null);
+  const [mode, setMode] = useState<SeparationMode>(defaultMode);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const depsReady = health?.ready ?? false;
@@ -28,13 +30,7 @@ export function ImportView({ health, onStart }: Props) {
       const p = await api.importProject(file);
       setProject(p);
     } catch (e) {
-      const msg =
-        e instanceof ApiError
-          ? [e.detail.message, e.detail.nextAction].filter(Boolean).join(' ')
-          : e instanceof Error
-            ? e.message
-            : 'Import failed';
-      setError(msg);
+      setError(e instanceof ApiError ? e.detail : e instanceof Error ? e.message : 'Import failed');
     } finally {
       setImporting(false);
     }
@@ -108,13 +104,11 @@ export function ImportView({ health, onStart }: Props) {
       )}
 
       {error && (
-        <div className="banner banner-error" role="alert">
-          <span aria-hidden>✕</span>
-          <div>
-            <div className="banner-title">Could not import that file</div>
-            <div className="muted">{error}</div>
-          </div>
-        </div>
+        <ErrorPanel
+          title="Could not import that file"
+          detail={error}
+          onDismiss={() => setError(null)}
+        />
       )}
 
       {project && (

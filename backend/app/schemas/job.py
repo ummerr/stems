@@ -50,6 +50,11 @@ class SeparateRequest(BaseModel):
     mode: SeparationMode
 
 
+class RetryRequest(BaseModel):
+    # Optional — falls back to the project's existing separationMode.
+    mode: SeparationMode | None = None
+
+
 class JobResponse(BaseModel):
     id: str
     projectId: str
