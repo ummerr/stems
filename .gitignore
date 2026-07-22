@@ -31,3 +31,6 @@ frontend/dist/
 # Env
 .env
 .env.*
+
+# Vercel (UI-preview deploy only — see README)
+.vercel

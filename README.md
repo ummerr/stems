@@ -68,6 +68,14 @@ make dev
 Starts the backend on <http://127.0.0.1:8000> and the frontend on
 <http://127.0.0.1:5173>. Open the frontend URL in your browser. `Ctrl-C` stops both.
 
+## Hosted UI preview
+
+`vercel.json` deploys **only the frontend**, as a look-at-it preview of the
+interface. There is no backend behind it and there never will be: separation
+needs a local GPU, local disk, and your audio staying on your machine. The
+preview is built with `VITE_DEMO=1`, which shows a banner saying so. Importing
+and playback don't work there — run it locally for the real thing.
+
 ## Commands
 
 | Command | What it does |

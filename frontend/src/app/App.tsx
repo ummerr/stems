@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { DemoBanner } from '../components/DemoBanner';
 import { DependencyBanner } from '../components/DependencyBanner';
 import { NewSplit } from '../features/import/NewSplit';
 import { MixerView } from '../features/mixer/MixerView';
@@ -47,6 +48,7 @@ export function App() {
       </header>
 
       <main className="main">
+        <DemoBanner />
         {route.view !== 'mixer' && <DependencyBanner health={health} />}
         {route.view === 'new' && (
           <NewSplit
