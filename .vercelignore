@@ -1,0 +1,8 @@
+# Only the frontend is built on Vercel — keep local audio projects and the
+# Python backend out of deployment uploads entirely.
+backend/
+data/
+scripts/
+.ruff_cache/
+Makefile
+NEXT.md
