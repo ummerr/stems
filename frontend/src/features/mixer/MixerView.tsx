@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ApiError, api } from '../../lib/api';
+import { DemoExportProgress } from '../../components/DemoExportProgress';
 import { ErrorPanel } from '../../components/ErrorPanel';
 import { ExportOptionsPanel } from '../export/ExportOptionsPanel';
+import { IS_DEMO } from '../../lib/demo';
 import { useExport } from '../export/useExport';
 import { formatDuration } from '../../lib/format';
 import { DEFAULT_EXPORT_OPTIONS, type ExportFormat, type ExportOptions, type Project } from '../../types';
@@ -265,6 +267,8 @@ function Mixer({
       {showOptions && (
         <ExportOptionsPanel format={format} options={options} onChange={setOptions} />
       )}
+
+      {IS_DEMO && <DemoExportProgress />}
 
       {(t.error || ex.error) && (
         <ErrorPanel

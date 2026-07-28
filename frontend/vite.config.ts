@@ -4,6 +4,14 @@ import { defineConfig } from 'vite';
 
 export default defineConfig({
   plugins: [react()],
+  // @ffmpeg/ffmpeg spawns a module worker and loads its core lazily; keep it
+  // out of dep pre-bundling so those runtime URLs survive.
+  optimizeDeps: {
+    exclude: ['@ffmpeg/ffmpeg', '@ffmpeg/util'],
+  },
+  worker: {
+    format: 'es',
+  },
   server: {
     host: '127.0.0.1',
     port: 5173,

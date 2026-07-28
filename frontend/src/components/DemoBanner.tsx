@@ -17,11 +17,12 @@ export function DemoBanner() {
     <div className="banner banner-warn" role="status">
       <span aria-hidden>◐</span>
       <div>
-        <div className="banner-title">Live demo — one track, no backend</div>
+        <div className="banner-title">Live demo — one track, everything in your browser</div>
         <div className="muted">
-          Play, solo, loop and remix the bundled track: it all runs in your browser. Splitting your
-          own music needs Demucs on a real machine, so importing and exporting are switched off
-          here. To use it for real, clone{' '}
+          Play, solo, loop, remix — and export: mixes and stems are rendered right here by{' '}
+          <strong>FFmpeg compiled to WebAssembly</strong> (the engine downloads once, ~31&nbsp;MB,
+          on your first export). Splitting your own music needs Demucs on a real machine, so
+          importing is switched off here. To use it for real, clone{' '}
           <a href="https://github.com/ummerr/stems" target="_blank" rel="noreferrer">
             github.com/ummerr/stems
           </a>{' '}
