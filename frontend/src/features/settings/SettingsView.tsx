@@ -86,7 +86,7 @@ export function SettingsView({ health }: { health: Health | null }) {
 
           <Row label="Default export format">
             <div className="seg" role="group">
-              {(['wav', 'mp3'] as ExportFormat[]).map((v) => (
+              {(['wav', 'mp3', 'flac', 'ogg', 'm4a'] as ExportFormat[]).map((v) => (
                 <button
                   key={v}
                   className={settings.defaultExportFormat === v ? 'active' : ''}

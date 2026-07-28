@@ -6,6 +6,7 @@ UI can warn the user *before* they try to split a song.
 
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 from functools import lru_cache
@@ -32,6 +33,35 @@ def demucs_available() -> bool:
         return True
     except Exception:
         return False
+
+
+@lru_cache
+def _ffmpeg_encoders() -> frozenset[str]:
+    """Names of the audio/video encoders compiled into the local ffmpeg.
+
+    Cached: the installed build doesn't change during a process lifetime.
+    Lines look like " A....D flac    FLAC (Free Lossless Audio Codec)".
+    """
+    try:
+        out = subprocess.run(
+            ["ffmpeg", "-hide_banner", "-encoders"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+    except Exception:
+        return frozenset()
+    names = set()
+    for line in out.stdout.splitlines():
+        m = re.match(r"^\s*[VAS][FSXBD.]{5}\s+(\S+)", line)
+        if m:
+            names.add(m.group(1))
+    return frozenset(names)
+
+
+def encoder_available(name: str) -> bool:
+    return name in _ffmpeg_encoders()
 
 
 def ffmpeg_version() -> str | None:

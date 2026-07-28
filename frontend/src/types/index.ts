@@ -78,7 +78,27 @@ export interface JobResponse {
   mode: SeparationMode | null;
 }
 
-export type ExportFormat = 'wav' | 'mp3';
+export type ExportFormat = 'wav' | 'mp3' | 'flac' | 'ogg' | 'm4a';
+
+export type QualityPreset = 'standard' | 'high' | 'max';
+
+/** Encoding/post-processing knobs. Quality applies to every export; the
+ *  loudness/fade fields shape the mix export only. */
+export interface ExportOptions {
+  quality: QualityPreset;
+  loudnessNormalize: boolean;
+  loudnessTargetLufs: number;
+  fadeInSeconds: number;
+  fadeOutSeconds: number;
+}
+
+export const DEFAULT_EXPORT_OPTIONS: ExportOptions = {
+  quality: 'standard',
+  loudnessNormalize: false,
+  loudnessTargetLufs: -14,
+  fadeInSeconds: 0,
+  fadeOutSeconds: 0,
+};
 
 export interface UserSettings {
   defaultSeparationMode: SeparationMode;

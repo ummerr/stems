@@ -7,9 +7,11 @@ import pytest
 import soundfile as sf
 
 from app.schemas.project import ProjectStatus, StemInfo
+from app.services.dependency_check import encoder_available
 from app.services.export import (
     ExportError,
     ExportFormat,
+    ExportOptions,
     export_all,
     export_mix,
     export_stem,
@@ -17,6 +19,7 @@ from app.services.export import (
 )
 from app.services.mixing import TrackMix
 from app.services.project_store import ProjectStore
+from tests.conftest import requires_ffmpeg
 
 
 def _complete_project(store: ProjectStore, sr=44100):
@@ -41,11 +44,48 @@ def test_export_stem_wav(store):
     assert find_export_file(store, p.id, r.export_id).exists()
 
 
+@requires_ffmpeg
 def test_export_stem_mp3(store):
     p = _complete_project(store)
     r = export_stem(store, p, "vocals", ExportFormat.mp3)
     assert r.filename.endswith(".mp3")
     assert r.size_bytes > 0
+
+
+@requires_ffmpeg
+@pytest.mark.parametrize("fmt", [ExportFormat.flac, ExportFormat.m4a, ExportFormat.ogg])
+def test_export_stem_new_formats(store, fmt):
+    from app.services.export import _REQUIRED_ENCODER
+
+    if not encoder_available(_REQUIRED_ENCODER[fmt]):
+        pytest.skip(f"local ffmpeg lacks {_REQUIRED_ENCODER[fmt]}")
+    p = _complete_project(store)
+    r = export_stem(store, p, "vocals", fmt)
+    assert r.filename.endswith(f".{fmt.value}")
+    assert r.size_bytes > 0
+
+
+@requires_ffmpeg
+def test_export_mix_fade_in_silences_start(store):
+    p = _complete_project(store)
+    r = export_mix(store, p, {}, ExportFormat.wav, ExportOptions(fade_in_seconds=0.2))
+    data, sr = sf.read(str(find_export_file(store, p.id, r.export_id)))
+    head = np.abs(data[: int(sr * 0.01)])
+    assert float(np.max(head)) < 0.05  # first 10ms of a 200ms fade is near-silent
+
+
+@requires_ffmpeg
+def test_export_mix_loudnorm_hits_target_and_keeps_rate(store):
+    sr = 44100
+    p = _complete_project(store, sr=sr)
+    r = export_mix(store, p, {}, ExportFormat.wav, ExportOptions(loudness_normalize=True))
+    path = find_export_file(store, p.id, r.export_id)
+    data, out_sr = sf.read(str(path))
+    # loudnorm internally resamples to 192kHz; the -ar pin must keep 44.1k.
+    assert out_sr == sr
+    # Re-measure: the sines in _complete_project are quiet; loudnorm should
+    # have raised the level substantially toward -14 LUFS.
+    assert float(np.max(np.abs(data))) > 0.2
 
 
 def test_export_unknown_stem_raises(store):

@@ -2,8 +2,12 @@
 
 Each export gets its own ``exports/<export_id>/`` directory holding a single
 output file, so a later GET can serve it by id without a separate registry.
-WAV is written directly; MP3 is encoded with ffmpeg (argument array, never a
-shell string). Streaming the download is handled by the route layer.
+Plain WAV is written directly; every other format — and any filtered WAV —
+goes through ffmpeg (argument array, never a shell string). Streaming the
+download is handled by the route layer.
+
+Post-processing (loudness normalization, fades) applies to the mix export
+only: stem and ZIP exports stay faithful copies of what Demucs produced.
 """
 
 from __future__ import annotations
@@ -18,6 +22,13 @@ from pathlib import Path
 
 from app.core.logging_config import get_logger
 from app.schemas.project import Project
+from app.services.dependency_check import encoder_available
+from app.services.ffmpeg_filters import (
+    fade_filters,
+    loudnorm_apply_filter,
+    loudnorm_measure_filter,
+    parse_loudnorm_json,
+)
 from app.services.mixing import TrackMix, render_mix, write_wav
 from app.services.project_store import ProjectStore
 from app.utils.paths import new_project_id, sanitize_filename
@@ -28,6 +39,60 @@ logger = get_logger(__name__)
 class ExportFormat(str, Enum):
     wav = "wav"
     mp3 = "mp3"
+    flac = "flac"
+    ogg = "ogg"  # Opus in an Ogg container; brew ffmpeg ships libopus, not libvorbis
+    m4a = "m4a"
+
+
+class QualityPreset(str, Enum):
+    standard = "standard"
+    high = "high"
+    max = "max"
+
+
+@dataclass
+class ExportOptions:
+    """Encoding quality plus mix-only post-processing switches."""
+
+    quality: QualityPreset = QualityPreset.standard
+    loudness_normalize: bool = False
+    loudness_target_lufs: float = -14.0
+    fade_in_seconds: float = 0.0
+    fade_out_seconds: float = 0.0
+
+    def wants_post_processing(self) -> bool:
+        return self.loudness_normalize or self.fade_in_seconds > 0 or self.fade_out_seconds > 0
+
+
+# Codec arguments per format and preset. "standard" for MP3 reproduces the
+# pre-options default (-q:a 2) so old clients get byte-identical behavior.
+_CODEC_ARGS: dict[ExportFormat, dict[QualityPreset, list[str]]] = {
+    ExportFormat.mp3: {
+        QualityPreset.standard: ["-codec:a", "libmp3lame", "-q:a", "2"],
+        QualityPreset.high: ["-codec:a", "libmp3lame", "-q:a", "0"],
+        QualityPreset.max: ["-codec:a", "libmp3lame", "-b:a", "320k"],
+    },
+    ExportFormat.flac: {p: ["-codec:a", "flac"] for p in QualityPreset},  # lossless
+    ExportFormat.ogg: {
+        QualityPreset.standard: ["-codec:a", "libopus", "-b:a", "128k"],
+        QualityPreset.high: ["-codec:a", "libopus", "-b:a", "192k"],
+        QualityPreset.max: ["-codec:a", "libopus", "-b:a", "256k"],
+    },
+    ExportFormat.m4a: {
+        QualityPreset.standard: ["-codec:a", "aac", "-b:a", "160k"],
+        QualityPreset.high: ["-codec:a", "aac", "-b:a", "224k"],
+        QualityPreset.max: ["-codec:a", "aac", "-b:a", "256k"],
+    },
+}
+
+# The encoder each compressed format needs, for a friendly error when a
+# non-Homebrew ffmpeg build lacks one.
+_REQUIRED_ENCODER: dict[ExportFormat, str] = {
+    ExportFormat.mp3: "libmp3lame",
+    ExportFormat.ogg: "libopus",
+    ExportFormat.m4a: "aac",
+    ExportFormat.flac: "flac",
+}
 
 
 class ExportError(Exception):
@@ -44,7 +109,11 @@ class ExportResult:
 
 
 def export_stem(
-    store: ProjectStore, project: Project, stem_type: str, fmt: ExportFormat
+    store: ProjectStore,
+    project: Project,
+    stem_type: str,
+    fmt: ExportFormat,
+    quality: QualityPreset = QualityPreset.standard,
 ) -> ExportResult:
     stem = _find_stem(project, stem_type)
     src = store.asset_path(project.id, stem.path)
@@ -54,11 +123,16 @@ def export_stem(
     export_id, export_dir = _new_export_dir(store, project.id)
     base = sanitize_filename(f"{project.title} - {stem_type}")
     out = export_dir / f"{base}.{fmt.value}"
-    _encode(src, out, fmt)
+    _encode(src, out, fmt, quality)
     return _result(export_id, out, fmt)
 
 
-def export_all(store: ProjectStore, project: Project, fmt: ExportFormat) -> ExportResult:
+def export_all(
+    store: ProjectStore,
+    project: Project,
+    fmt: ExportFormat,
+    quality: QualityPreset = QualityPreset.standard,
+) -> ExportResult:
     if not project.stems:
         raise ExportError("This project has no stems to export.")
 
@@ -74,7 +148,7 @@ def export_all(store: ProjectStore, project: Project, fmt: ExportFormat) -> Expo
             if not src.exists():
                 continue
             member = tmp_dir / f"{sanitize_filename(stem.type)}.{fmt.value}"
-            _encode(src, member, fmt)
+            _encode(src, member, fmt, quality)
             member_paths.append(member)
         if not member_paths:
             raise ExportError("No stem files were available to export.")
@@ -90,7 +164,9 @@ def export_mix(
     project: Project,
     tracks: dict[str, TrackMix],
     fmt: ExportFormat,
+    options: ExportOptions | None = None,
 ) -> ExportResult:
+    options = options or ExportOptions()
     stem_paths = {
         stem.type: str(store.asset_path(project.id, stem.path))
         for stem in project.stems
@@ -104,15 +180,26 @@ def export_mix(
     export_id, export_dir = _new_export_dir(store, project.id)
     base = sanitize_filename(f"{project.title} - mix")
 
-    if fmt is ExportFormat.wav:
+    if fmt is ExportFormat.wav and not options.wants_post_processing():
         out = export_dir / f"{base}.wav"
         write_wav(mix, out)
-    else:
-        with tempfile.TemporaryDirectory() as tmp:
-            wav_tmp = Path(tmp) / "mix.wav"
-            write_wav(mix, wav_tmp)
-            out = export_dir / f"{base}.mp3"
-            _encode(wav_tmp, out, fmt)
+        return _result(export_id, out, fmt)
+
+    duration_s = mix.samples.shape[0] / mix.sample_rate
+    with tempfile.TemporaryDirectory() as tmp:
+        wav_tmp = Path(tmp) / "mix.wav"
+        write_wav(mix, wav_tmp)
+
+        filters = fade_filters(options.fade_in_seconds, options.fade_out_seconds, duration_s)
+        output_args: list[str] = []
+        if options.loudness_normalize:
+            measured = _measure_loudnorm(wav_tmp, filters, options.loudness_target_lufs)
+            filters = [*filters, loudnorm_apply_filter(options.loudness_target_lufs, measured)]
+            # loudnorm resamples to 192 kHz internally; pin the original rate.
+            output_args = ["-ar", str(mix.sample_rate)]
+
+        out = export_dir / f"{base}.{fmt.value}"
+        _encode(wav_tmp, out, fmt, options.quality, audio_filters=filters, output_args=output_args)
     return _result(export_id, out, fmt)
 
 
@@ -136,20 +223,58 @@ def _new_export_dir(store: ProjectStore, project_id: str) -> tuple[str, Path]:
     return export_id, export_dir
 
 
-def _encode(src: Path, out: Path, fmt: ExportFormat) -> None:
+def _encode(
+    src: Path,
+    out: Path,
+    fmt: ExportFormat,
+    quality: QualityPreset = QualityPreset.standard,
+    audio_filters: list[str] | None = None,
+    output_args: list[str] | None = None,
+) -> None:
+    filter_args = ["-af", ",".join(audio_filters)] if audio_filters else []
+    extra = output_args or []
+
     if fmt is ExportFormat.wav:
-        # Source stems are already WAV; a copy preserves them losslessly.
-        if src.suffix.lower() == ".wav":
+        if not filter_args and not extra and src.suffix.lower() == ".wav":
+            # Source stems are already WAV; a copy preserves them losslessly.
             shutil.copyfile(src, out)
-        else:
-            _run_ffmpeg(["-i", str(src), str(out)])
+            return
+        _run_ffmpeg(["-i", str(src), *filter_args, "-codec:a", "pcm_s16le", *extra, str(out)])
         return
-    # MP3 via libmp3lame, high-quality VBR.
-    _run_ffmpeg(["-i", str(src), "-codec:a", "libmp3lame", "-q:a", "2", str(out)])
+
+    encoder = _REQUIRED_ENCODER[fmt]
+    if not encoder_available(encoder):
+        raise ExportError(
+            f"This ffmpeg build lacks the '{encoder}' encoder needed for "
+            f"{fmt.value.upper()}. Install ffmpeg via Homebrew (brew install ffmpeg)."
+        )
+    codec = list(_CODEC_ARGS[fmt][quality])
+    if fmt is ExportFormat.m4a:
+        codec += ["-movflags", "+faststart"]
+    _run_ffmpeg(["-i", str(src), *filter_args, *codec, *extra, str(out)])
 
 
-def _run_ffmpeg(args: list[str]) -> None:
-    cmd = ["ffmpeg", "-y", "-v", "error", *args]
+def _measure_loudnorm(src: Path, pre_filters: list[str], target_lufs: float) -> dict | None:
+    """First loudnorm pass: analyse the (faded) mix, returning measured stats.
+
+    Must run at info verbosity — loudnorm prints its JSON to stderr at info
+    level, so the usual ``-v error`` would silence it entirely.
+    """
+    chain = [*pre_filters, loudnorm_measure_filter(target_lufs)]
+    proc = _run_ffmpeg(
+        ["-i", str(src), "-af", ",".join(chain), "-f", "null", "-"], verbosity="info"
+    )
+    measured = parse_loudnorm_json(proc.stderr)
+    if measured is None:
+        logger.warning(
+            "loudnorm measure pass produced no parseable stats; "
+            "falling back to single-pass normalization"
+        )
+    return measured
+
+
+def _run_ffmpeg(args: list[str], verbosity: str = "error") -> subprocess.CompletedProcess:
+    cmd = ["ffmpeg", "-y", "-hide_banner", "-nostats", "-v", verbosity, *args]
     try:
         result = subprocess.run(cmd, capture_output=True, text=True, timeout=300, check=False)
     except FileNotFoundError as exc:
@@ -158,6 +283,7 @@ def _run_ffmpeg(args: list[str]) -> None:
         raise ExportError("Encoding timed out") from exc
     if result.returncode != 0:
         raise ExportError(result.stderr.strip() or "ffmpeg failed to encode the export")
+    return result
 
 
 def _find_stem(project: Project, stem_type: str):

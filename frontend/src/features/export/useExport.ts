@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { ApiError, api, downloadExport } from '../../lib/api';
 import { buildMixTracks, type TrackState } from '../../lib/transport';
-import type { ExportFormat } from '../../types';
+import type { ExportFormat, ExportOptions } from '../../types';
 
 type Busy = null | 'mix' | 'all' | `stem:${string}`;
 
@@ -9,9 +9,9 @@ export interface ExportApi {
   busy: Busy;
   error: string | null;
   clearError: () => void;
-  exportStem: (stem: string, format: ExportFormat) => Promise<void>;
-  exportAll: (format: ExportFormat) => Promise<void>;
-  exportMix: (format: ExportFormat, stems: TrackState[]) => Promise<void>;
+  exportStem: (stem: string, format: ExportFormat, options?: ExportOptions) => Promise<void>;
+  exportAll: (format: ExportFormat, options?: ExportOptions) => Promise<void>;
+  exportMix: (format: ExportFormat, stems: TrackState[], options?: ExportOptions) => Promise<void>;
 }
 
 export function useExport(projectId: string): ExportApi {
@@ -37,25 +37,25 @@ export function useExport(projectId: string): ExportApi {
   }, []);
 
   const exportStem = useCallback(
-    (stem: string, format: ExportFormat) =>
+    (stem: string, format: ExportFormat, options?: ExportOptions) =>
       run(`stem:${stem}`, async () => {
-        downloadExport(await api.exportStem(projectId, stem, format));
+        downloadExport(await api.exportStem(projectId, stem, format, options));
       }),
     [projectId, run],
   );
 
   const exportAll = useCallback(
-    (format: ExportFormat) =>
+    (format: ExportFormat, options?: ExportOptions) =>
       run('all', async () => {
-        downloadExport(await api.exportAll(projectId, format));
+        downloadExport(await api.exportAll(projectId, format, options));
       }),
     [projectId, run],
   );
 
   const exportMix = useCallback(
-    (format: ExportFormat, stems: TrackState[]) =>
+    (format: ExportFormat, stems: TrackState[], options?: ExportOptions) =>
       run('mix', async () => {
-        downloadExport(await api.exportMix(projectId, format, buildMixTracks(stems)));
+        downloadExport(await api.exportMix(projectId, format, buildMixTracks(stems), options));
       }),
     [projectId, run],
   );

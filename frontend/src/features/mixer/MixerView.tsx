@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ApiError, api } from '../../lib/api';
 import { ErrorPanel } from '../../components/ErrorPanel';
+import { ExportOptionsPanel } from '../export/ExportOptionsPanel';
 import { useExport } from '../export/useExport';
 import { formatDuration } from '../../lib/format';
-import type { ExportFormat, Project } from '../../types';
+import { DEFAULT_EXPORT_OPTIONS, type ExportFormat, type ExportOptions, type Project } from '../../types';
 import { Waveform } from './Waveform';
 import { useTransport } from './useTransport';
 import { applicablePresets, matchPreset, resolvePreset } from './presets';
@@ -28,6 +29,8 @@ const STEM_COLOR: Record<string, string> = {
 };
 
 const SPEEDS = [0.5, 0.75, 1, 1.25];
+
+const FORMATS: ExportFormat[] = ['wav', 'mp3', 'flac', 'ogg', 'm4a'];
 
 const SHORTCUTS: [string, string][] = [
   ['Space', 'Play / pause'],
@@ -109,6 +112,8 @@ function Mixer({
   const t = useTransport(project);
   const ex = useExport(project.id);
   const [format, setFormat] = useState<ExportFormat>(defaultFormat);
+  const [options, setOptions] = useState<ExportOptions>(DEFAULT_EXPORT_OPTIONS);
+  const [showOptions, setShowOptions] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const progress = t.duration > 0 ? t.position / t.duration : 0;
 
@@ -217,30 +222,49 @@ function Mixer({
           <h1 style={{ margin: 0 }}>{project.title}</h1>
         </div>
         <div className="export-controls">
-          <div className="format-toggle" role="group" aria-label="Export format">
-            {(['wav', 'mp3'] as ExportFormat[]).map((f) => (
-              <button key={f} className={format === f ? 'active' : ''} onClick={() => setFormat(f)}>
+          <select
+            className="format-select"
+            value={format}
+            onChange={(e) => setFormat(e.target.value as ExportFormat)}
+            aria-label="Export format"
+            title="Export format"
+          >
+            {FORMATS.map((f) => (
+              <option key={f} value={f}>
                 {f.toUpperCase()}
-              </button>
+              </option>
             ))}
-          </div>
+          </select>
+          <button
+            className={`btn gear-btn ${showOptions ? 'active' : ''}`}
+            onClick={() => setShowOptions((v) => !v)}
+            aria-expanded={showOptions}
+            aria-label="Export options"
+            title="Quality, loudness normalization, fades"
+          >
+            ⚙
+          </button>
           <button
             className="btn"
             disabled={ex.busy !== null || t.loading}
-            onClick={() => void ex.exportAll(format)}
+            onClick={() => void ex.exportAll(format, options)}
           >
             {ex.busy === 'all' ? 'Exporting…' : 'Export all (ZIP)'}
           </button>
           <button
             className="btn btn-primary"
             disabled={ex.busy !== null || t.loading}
-            onClick={() => void ex.exportMix(format, t.stems)}
+            onClick={() => void ex.exportMix(format, t.stems, options)}
             title="Bounce what you're hearing now into a single file"
           >
             {ex.busy === 'mix' ? 'Exporting…' : 'Export mix'}
           </button>
         </div>
       </div>
+
+      {showOptions && (
+        <ExportOptionsPanel format={format} options={options} onChange={setOptions} />
+      )}
 
       {(t.error || ex.error) && (
         <ErrorPanel
@@ -422,7 +446,7 @@ function Mixer({
                 <button
                   className="btn export-stem-btn"
                   disabled={ex.busy !== null}
-                  onClick={() => void ex.exportStem(s.id, format)}
+                  onClick={() => void ex.exportStem(s.id, format, options)}
                   title={`Download just this stem as ${format.toUpperCase()}`}
                   aria-label={`Export ${s.id}`}
                 >

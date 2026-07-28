@@ -1,6 +1,7 @@
 import type {
   ApiErrorDetail,
   ExportFormat,
+  ExportOptions,
   ExportResponse,
   Health,
   JobResponse,
@@ -115,25 +116,30 @@ export const api = {
   cancelJob: (jobId: string) =>
     request<JobResponse>(`/api/jobs/${jobId}/cancel`, { method: 'POST' }),
 
-  exportStem: (projectId: string, stem: string, format: ExportFormat) =>
+  exportStem: (projectId: string, stem: string, format: ExportFormat, options?: ExportOptions) =>
     request<ExportResponse>(`/api/projects/${projectId}/exports/stem`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ stem, format }),
+      body: JSON.stringify({ stem, format, ...(options ? { options } : {}) }),
     }),
 
-  exportAll: (projectId: string, format: ExportFormat) =>
+  exportAll: (projectId: string, format: ExportFormat, options?: ExportOptions) =>
     request<ExportResponse>(`/api/projects/${projectId}/exports/all`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ format }),
+      body: JSON.stringify({ format, ...(options ? { options } : {}) }),
     }),
 
-  exportMix: (projectId: string, format: ExportFormat, tracks: Record<string, TrackMixSpec>) =>
+  exportMix: (
+    projectId: string,
+    format: ExportFormat,
+    tracks: Record<string, TrackMixSpec>,
+    options?: ExportOptions,
+  ) =>
     request<ExportResponse>(`/api/projects/${projectId}/exports/mix`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ format, tracks }),
+      body: JSON.stringify({ format, tracks, ...(options ? { options } : {}) }),
     }),
 };
 

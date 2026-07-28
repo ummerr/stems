@@ -98,3 +98,24 @@ def test_export_unknown_project_404(ctx):
         json={"format": "wav"},
     )
     assert r.status_code == 404
+
+
+def test_export_accepts_options_and_rejects_bad_values(ctx):
+    client, store = ctx
+    p = _complete_project(store)
+
+    r = client.post(
+        f"/api/projects/{p.id}/exports/mix",
+        json={
+            "format": "wav",
+            "tracks": {},
+            "options": {"quality": "high", "fadeInSeconds": 1.0},
+        },
+    )
+    assert r.status_code == 200
+
+    r = client.post(
+        f"/api/projects/{p.id}/exports/mix",
+        json={"format": "wav", "tracks": {}, "options": {"loudnessTargetLufs": 5}},
+    )
+    assert r.status_code == 422

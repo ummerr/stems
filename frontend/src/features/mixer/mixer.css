@@ -38,6 +38,70 @@
   color: #0b0d12;
 }
 
+.format-select {
+  background: var(--bg-elev);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  color: var(--text-dim);
+  padding: 7px 10px;
+  font-weight: 600;
+  font-size: 12px;
+}
+
+.gear-btn {
+  padding: 7px 10px;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.gear-btn.active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.export-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 24px;
+  margin-bottom: 16px;
+}
+
+.export-option-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.export-option-label {
+  font-size: 13px;
+  color: var(--text-dim);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.export-option-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.export-num {
+  width: 58px;
+  background: var(--bg-elev);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  color: var(--text);
+  padding: 5px 6px;
+  font-size: 12px;
+}
+
+.export-option-note {
+  flex-basis: 100%;
+  font-size: 12px;
+}
+
 .export-stem-btn {
   height: 30px;
   padding: 0 10px;

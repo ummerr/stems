@@ -29,7 +29,7 @@ router = APIRouter(prefix="/api/projects", tags=["exports"])
 def create_stem_export(project_id: str, req: StemExportRequest) -> ExportResponse:
     project, store = _load(project_id)
     try:
-        result = export_stem(store, project, req.stem, req.format)
+        result = export_stem(store, project, req.stem, req.format, req.options.quality)
     except ExportError as exc:
         raise HTTPException(status_code=400, detail=_err(str(exc))) from exc
     return _response(project_id, result)
@@ -39,7 +39,7 @@ def create_stem_export(project_id: str, req: StemExportRequest) -> ExportRespons
 def create_all_export(project_id: str, req: AllExportRequest) -> ExportResponse:
     project, store = _load(project_id)
     try:
-        result = export_all(store, project, req.format)
+        result = export_all(store, project, req.format, req.options.quality)
     except ExportError as exc:
         raise HTTPException(status_code=400, detail=_err(str(exc))) from exc
     return _response(project_id, result)
@@ -50,7 +50,7 @@ def create_mix_export(project_id: str, req: MixExportRequest) -> ExportResponse:
     project, store = _load(project_id)
     tracks = {k: TrackMix(gain=v.gain, muted=v.muted) for k, v in req.tracks.items()}
     try:
-        result = export_mix(store, project, tracks, req.format)
+        result = export_mix(store, project, tracks, req.format, req.options.to_options())
     except (ExportError, MixingError) as exc:
         raise HTTPException(
             status_code=400,
