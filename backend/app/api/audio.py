@@ -4,6 +4,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse, JSONResponse
 
 from app.schemas.errors import ErrorDetail
+from app.services.analysis import AnalysisError, get_analysis
 from app.services.project_store import ProjectNotFoundError, get_project_store
 from app.services.waveform import WaveformError, get_waveform
 from app.utils.paths import UnsafePathError
@@ -47,6 +48,16 @@ def get_track_waveform(project_id: str, track_type: str) -> JSONResponse:
     try:
         data = get_waveform(store, project, track_type)
     except WaveformError as exc:
+        raise HTTPException(status_code=404, detail=_err(str(exc))) from exc
+    return JSONResponse(data)
+
+
+@router.get("/{project_id}/analysis/{track_type}")
+def get_track_analysis(project_id: str, track_type: str) -> JSONResponse:
+    project, store = _load(project_id)
+    try:
+        data = get_analysis(store, project, track_type)
+    except AnalysisError as exc:
         raise HTTPException(status_code=404, detail=_err(str(exc))) from exc
     return JSONResponse(data)
 

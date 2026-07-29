@@ -149,6 +149,9 @@ async function route(path: string, method: string, body: string | null): Promise
 
     const wave = rest.match(/^\/waveforms\/([\w-]+)$/);
     if (wave) return fetch(`${DEMO_BASE}/waveform/${wave[1]}.json`);
+
+    const stats = rest.match(/^\/analysis\/([\w-]+)$/);
+    if (stats) return fetch(`${DEMO_BASE}/analysis/${stats[1]}.json`);
   }
 
   return null;

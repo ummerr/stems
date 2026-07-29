@@ -79,13 +79,14 @@ class SettingsStore:
             freed += _dir_size(s.cache_dir)
             for child in s.cache_dir.iterdir():
                 _remove(child)
-        # Per-project waveform caches (regenerated on demand).
+        # Per-project waveform/analysis caches (regenerated on demand).
         for project_dir in s.projects_dir.glob("*"):
-            wf = project_dir / "waveform"
-            if wf.is_dir():
-                freed += _dir_size(wf)
-                for child in wf.iterdir():
-                    _remove(child)
+            for cache_name in ("waveform", "analysis"):
+                cache = project_dir / cache_name
+                if cache.is_dir():
+                    freed += _dir_size(cache)
+                    for child in cache.iterdir():
+                        _remove(child)
         logger.info("cleared cache, freed %d bytes", freed)
         return freed
 

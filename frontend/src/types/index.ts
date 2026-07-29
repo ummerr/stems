@@ -117,6 +117,21 @@ export interface TrackMixSpec {
   muted: boolean;
 }
 
+export interface TrackLoudness {
+  integratedLufs: number;
+  loudnessRange: number;
+  truePeakDb: number;
+}
+
+/** ffmpeg-computed per-track analysis; nullable fields degrade gracefully. */
+export interface TrackAnalysis {
+  version: number;
+  bpm: number | null;
+  bpmConfidence: number;
+  loudness: TrackLoudness | null;
+  key: string | null;
+}
+
 export interface ExportResponse {
   exportId: string;
   filename: string;

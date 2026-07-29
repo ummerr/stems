@@ -88,20 +88,20 @@ def _generate(source_path: Path) -> dict:
     }
 
 
-def _decode_mono(source_path: Path) -> np.ndarray:
-    """Decode an audio file to mono float32 PCM at DECODE_SAMPLE_RATE.
+def _decode_mono(source_path: Path, rate: int = DECODE_SAMPLE_RATE) -> np.ndarray:
+    """Decode an audio file to mono float32 PCM at ``rate``.
 
     Tries libsndfile (soundfile) first — it handles WAV/FLAC/AIFF without a
     subprocess and works even if ffmpeg isn't installed — then falls back to
     ffmpeg for compressed containers (MP3/M4A).
     """
-    sf_samples = _decode_with_soundfile(source_path)
+    sf_samples = _decode_with_soundfile(source_path, rate)
     if sf_samples is not None:
         return sf_samples
-    return _decode_with_ffmpeg(source_path)
+    return _decode_with_ffmpeg(source_path, rate)
 
 
-def _decode_with_soundfile(source_path: Path) -> np.ndarray | None:
+def _decode_with_soundfile(source_path: Path, rate: int = DECODE_SAMPLE_RATE) -> np.ndarray | None:
     try:
         import soundfile as sf
     except Exception:
@@ -111,23 +111,23 @@ def _decode_with_soundfile(source_path: Path) -> np.ndarray | None:
     except Exception:
         return None  # unsupported codec — caller falls back to ffmpeg
     mono = data.mean(axis=1)
-    if sr != DECODE_SAMPLE_RATE and mono.size:
+    if sr != rate and mono.size:
         # Cheap linear resample to the target rate for a consistent envelope.
-        target_n = int(round(mono.size * DECODE_SAMPLE_RATE / sr))
+        target_n = int(round(mono.size * rate / sr))
         if target_n > 0:
             idx = np.linspace(0, mono.size - 1, target_n)
             mono = np.interp(idx, np.arange(mono.size), mono).astype(np.float32)
     return mono
 
 
-def _decode_with_ffmpeg(source_path: Path) -> np.ndarray:
+def _decode_with_ffmpeg(source_path: Path, rate: int = DECODE_SAMPLE_RATE) -> np.ndarray:
     """Decode any audio file to mono float32 PCM via ffmpeg."""
     cmd = [
         "ffmpeg",
         "-v", "error",
         "-i", str(source_path),
         "-ac", "1",
-        "-ar", str(DECODE_SAMPLE_RATE),
+        "-ar", str(rate),
         "-f", "f32le",
         "-",
     ]

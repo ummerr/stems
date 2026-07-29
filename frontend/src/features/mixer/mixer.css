@@ -102,6 +102,21 @@
   font-size: 12px;
 }
 
+.track-stats {
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--text-dim);
+  letter-spacing: 0.02em;
+}
+
+.track-lufs {
+  display: block;
+  margin-top: 2px;
+  font-size: 10px;
+  color: var(--text-dim);
+  opacity: 0.75;
+}
+
 .demo-export-toast {
   position: fixed;
   right: 20px;

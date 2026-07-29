@@ -6,8 +6,15 @@ import { ExportOptionsPanel } from '../export/ExportOptionsPanel';
 import { IS_DEMO } from '../../lib/demo';
 import { useExport } from '../export/useExport';
 import { formatDuration } from '../../lib/format';
-import { DEFAULT_EXPORT_OPTIONS, type ExportFormat, type ExportOptions, type Project } from '../../types';
+import {
+  DEFAULT_EXPORT_OPTIONS,
+  type ExportFormat,
+  type ExportOptions,
+  type Project,
+  type TrackAnalysis,
+} from '../../types';
 import { Waveform } from './Waveform';
+import { useAnalysis } from './useAnalysis';
 import { useTransport } from './useTransport';
 import { applicablePresets, matchPreset, resolvePreset } from './presets';
 import { MIN_LOOP } from '../../lib/transport';
@@ -102,6 +109,20 @@ export function MixerView({ projectId, defaultFormat = 'wav', onBack }: Props) {
   return <Mixer project={project} defaultFormat={defaultFormat} onBack={onBack} />;
 }
 
+/** ffmpeg-measured facts about the source track, shown under the title.
+ *  Renders nothing until (unless) analysis arrives — it's decoration. */
+function TrackStats({ analysis }: { analysis?: TrackAnalysis }) {
+  if (!analysis) return null;
+  const parts: string[] = [];
+  if (analysis.bpm !== null) parts.push(`${analysis.bpm} BPM`);
+  if (analysis.loudness) {
+    parts.push(`${analysis.loudness.integratedLufs.toFixed(1)} LUFS`);
+    parts.push(`TP ${analysis.loudness.truePeakDb.toFixed(1)} dB`);
+  }
+  if (parts.length === 0) return null;
+  return <div className="mono track-stats">{parts.join(' · ')}</div>;
+}
+
 function Mixer({
   project,
   defaultFormat,
@@ -120,6 +141,8 @@ function Mixer({
   const progress = t.duration > 0 ? t.position / t.duration : 0;
 
   const stemIds = useMemo(() => t.stems.map((s) => s.id), [t.stems]);
+  const analysisTracks = useMemo(() => ['original', ...stemIds], [stemIds]);
+  const analysis = useAnalysis(project.id, analysisTracks);
   const presets = useMemo(() => applicablePresets(stemIds), [stemIds]);
   const activePreset = useMemo(() => {
     const muted: Record<string, boolean> = {};
@@ -221,7 +244,10 @@ function Mixer({
           <button className="btn" onClick={onBack}>
             ← Back
           </button>
-          <h1 style={{ margin: 0 }}>{project.title}</h1>
+          <div>
+            <h1 style={{ margin: 0 }}>{project.title}</h1>
+            <TrackStats analysis={analysis['original']} />
+          </div>
         </div>
         <div className="export-controls">
           <select
@@ -401,6 +427,11 @@ function Mixer({
               <div className="track-label">
                 <span className="stem-dot" style={{ background: STEM_COLOR[s.id] ?? '#6d8cff' }} />
                 {STEM_LABEL[s.id] ?? s.id}
+                {analysis[s.id]?.loudness && (
+                  <span className="mono track-lufs">
+                    {analysis[s.id].loudness!.integratedLufs.toFixed(1)} LUFS
+                  </span>
+                )}
               </div>
               <div className="track-wave">
                 <Waveform

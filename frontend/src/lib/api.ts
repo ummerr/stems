@@ -9,6 +9,7 @@ import type {
   ProjectSummary,
   SeparationMode,
   SettingsInfo,
+  TrackAnalysis,
   TrackMixSpec,
   UserSettings,
 } from '../types';
@@ -115,6 +116,9 @@ export const api = {
 
   cancelJob: (jobId: string) =>
     request<JobResponse>(`/api/jobs/${jobId}/cancel`, { method: 'POST' }),
+
+  getAnalysis: (projectId: string, track: string) =>
+    request<TrackAnalysis>(`/api/projects/${projectId}/analysis/${track}`),
 
   exportStem: (projectId: string, stem: string, format: ExportFormat, options?: ExportOptions) =>
     request<ExportResponse>(`/api/projects/${projectId}/exports/stem`, {

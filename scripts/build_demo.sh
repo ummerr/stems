@@ -60,6 +60,25 @@ done
 # Waveform peaks are already small JSON — copy as-is.
 cp "$SRC"/waveform/*.json "$OUT/waveform/" 2>/dev/null || true
 
+# Analysis (BPM/loudness) — generate if missing, then copy. Runs through the
+# backend service so demo numbers match what the local app would show.
+mkdir -p "$OUT/analysis"
+(cd "$ROOT" && backend/.venv/bin/python - "$PROJECT_ID" <<'PY'
+import sys
+from app.services.analysis import get_analysis
+from app.services.project_store import get_project_store
+
+store = get_project_store()
+project = store.get(sys.argv[1])
+for track in ["original", *[s.type for s in project.stems]]:
+    try:
+        get_analysis(store, project, track)
+    except Exception as e:  # decoration only — skip tracks that can't analyse
+        print(f"  analysis skipped for {track}: {e}", file=sys.stderr)
+PY
+) || echo "  (analysis generation skipped)"
+cp "$SRC"/analysis/*.json "$OUT/analysis/" 2>/dev/null || true
+
 # Manifest: the project record the shim serves, with stem paths rewritten to the
 # demo's mp3 layout so nothing points at the backend's wav paths.
 python3 - "$SRC/project.json" "$OUT/manifest.json" <<'PY'
