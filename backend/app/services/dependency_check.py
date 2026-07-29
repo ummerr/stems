@@ -64,6 +64,34 @@ def encoder_available(name: str) -> bool:
     return name in _ffmpeg_encoders()
 
 
+@lru_cache
+def _ffmpeg_filters() -> frozenset[str]:
+    """Names of the filters compiled into the local ffmpeg.
+
+    Lines look like " ..C atempo    A->A    Adjust audio tempo."
+    """
+    try:
+        out = subprocess.run(
+            ["ffmpeg", "-hide_banner", "-filters"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+    except Exception:
+        return frozenset()
+    names = set()
+    for line in out.stdout.splitlines():
+        m = re.match(r"^\s*[TSC.]{3}\s+(\S+)\s+", line)
+        if m:
+            names.add(m.group(1))
+    return frozenset(names)
+
+
+def filter_available(name: str) -> bool:
+    return name in _ffmpeg_filters()
+
+
 def ffmpeg_version() -> str | None:
     if not _tool_on_path("ffmpeg"):
         return None

@@ -90,6 +90,10 @@ export interface ExportOptions {
   loudnessTargetLufs: number;
   fadeInSeconds: number;
   fadeOutSeconds: number;
+  /** Speed factor with pitch preserved (1 = unchanged). */
+  tempo: number;
+  /** Pitch shift with duration preserved (0 = unchanged). */
+  pitchSemitones: number;
 }
 
 export const DEFAULT_EXPORT_OPTIONS: ExportOptions = {
@@ -98,6 +102,8 @@ export const DEFAULT_EXPORT_OPTIONS: ExportOptions = {
   loudnessTargetLufs: -14,
   fadeInSeconds: 0,
   fadeOutSeconds: 0,
+  tempo: 1,
+  pitchSemitones: 0,
 };
 
 export interface UserSettings {

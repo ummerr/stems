@@ -21,6 +21,8 @@ class ExportOptionsSpec(BaseModel):
     loudnessTargetLufs: float = Field(default=-14.0, ge=-30.0, le=-8.0)
     fadeInSeconds: float = Field(default=0.0, ge=0.0, le=30.0)
     fadeOutSeconds: float = Field(default=0.0, ge=0.0, le=30.0)
+    tempo: float = Field(default=1.0, ge=0.25, le=4.0)
+    pitchSemitones: float = Field(default=0.0, ge=-12.0, le=12.0)
 
     def to_options(self) -> ExportOptions:
         return ExportOptions(
@@ -29,6 +31,8 @@ class ExportOptionsSpec(BaseModel):
             loudness_target_lufs=self.loudnessTargetLufs,
             fade_in_seconds=self.fadeInSeconds,
             fade_out_seconds=self.fadeOutSeconds,
+            tempo=self.tempo,
+            pitch_semitones=self.pitchSemitones,
         )
 
 

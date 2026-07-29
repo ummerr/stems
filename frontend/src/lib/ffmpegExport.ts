@@ -17,20 +17,40 @@ import { toBlobURL } from '@ffmpeg/util';
 import { zipSync } from 'fflate';
 import coreJsUrl from '@ffmpeg/core?url';
 import coreWasmUrl from '@ffmpeg/core/wasm?url';
-import type { ExportFormat, ExportResponse, Project, TrackMixSpec } from '../types';
+import type {
+  ExportFormat,
+  ExportOptions,
+  ExportResponse,
+  Project,
+  QualityPreset,
+  TrackMixSpec,
+} from '../types';
 import { DEMO_BASE } from './demo';
 import { IDLE_PHASE, setExportPhase as setPhase } from './exportProgress';
 
 const DECODE_RATE = 44100;
 
-// Same encoder choices as the local backend (ogg = Opus); the wasm core's
-// configure flags include libmp3lame, libopus and the native aac/flac coders.
-const ENCODE_ARGS: Record<Exclude<ExportFormat, 'wav'>, string[]> = {
-  mp3: ['-c:a', 'libmp3lame', '-b:a', '192k'],
-  flac: ['-c:a', 'flac'],
-  ogg: ['-c:a', 'libopus', '-b:a', '128k'],
-  m4a: ['-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart'],
+// Same encoder and bitrate choices as the local backend (ogg = Opus); the
+// wasm core's configure flags include libmp3lame, libopus and the native
+// aac/flac coders.
+const BITRATES: Record<'mp3' | 'ogg' | 'm4a', Record<QualityPreset, string>> = {
+  mp3: { standard: '192k', high: '256k', max: '320k' },
+  ogg: { standard: '128k', high: '192k', max: '256k' },
+  m4a: { standard: '160k', high: '224k', max: '256k' },
 };
+
+function encodeArgs(format: Exclude<ExportFormat, 'wav'>, quality: QualityPreset): string[] {
+  switch (format) {
+    case 'mp3':
+      return ['-c:a', 'libmp3lame', '-b:a', BITRATES.mp3[quality]];
+    case 'flac':
+      return ['-c:a', 'flac'];
+    case 'ogg':
+      return ['-c:a', 'libopus', '-b:a', BITRATES.ogg[quality]];
+    case 'm4a':
+      return ['-c:a', 'aac', '-b:a', BITRATES.m4a[quality], '-movflags', '+faststart'];
+  }
+}
 
 const MIME: Record<string, string> = {
   wav: 'audio/wav',
@@ -131,6 +151,53 @@ export function interleaveClipSafe(buf: AudioBuffer): Float32Array {
   return out;
 }
 
+/** Decompose a tempo factor into atempo stages within its high-quality
+ *  [0.5, 2.0] band — same math as the backend's ffmpeg_filters.py. */
+export function atempoChain(factor: number): string[] {
+  if (Math.abs(factor - 1) < 1e-6) return [];
+  const parts: number[] = [];
+  while (factor < 0.5) {
+    parts.push(0.5);
+    factor /= 0.5;
+  }
+  while (factor > 2.0) {
+    parts.push(2.0);
+    factor /= 2.0;
+  }
+  parts.push(factor);
+  return parts.filter((f) => Math.abs(f - 1) > 1e-6).map((f) => `atempo=${+f.toFixed(6)}`);
+}
+
+/** The mix post-processing chain, mirroring the backend's order:
+ *  fades → tempo/pitch → loudnorm (single-pass here — good enough for a
+ *  demo, and it keeps every export to one FFmpeg run). */
+export function buildDemoMixFilters(options: ExportOptions | undefined, durationS: number): string[] {
+  if (!options) return [];
+  const filters: string[] = [];
+  if (options.fadeInSeconds > 0) {
+    filters.push(`afade=t=in:st=0:d=${options.fadeInSeconds}`);
+  }
+  if (options.fadeOutSeconds > 0) {
+    const start = Math.max(0, durationS - options.fadeOutSeconds);
+    filters.push(`afade=t=out:st=${+start.toFixed(3)}:d=${options.fadeOutSeconds}`);
+  }
+  const ratio = Math.pow(2, (options.pitchSemitones ?? 0) / 12);
+  const tempo = options.tempo ?? 1;
+  if (Math.abs(ratio - 1) > 1e-6) {
+    filters.push(
+      `asetrate=${Math.round(DECODE_RATE * ratio)}`,
+      `aresample=${DECODE_RATE}`,
+      ...atempoChain(tempo / ratio),
+    );
+  } else {
+    filters.push(...atempoChain(tempo));
+  }
+  if (options.loudnessNormalize) {
+    filters.push(`loudnorm=I=${options.loudnessTargetLufs}:TP=-1:LRA=11`);
+  }
+  return filters;
+}
+
 // --- FFmpeg jobs ----------------------------------------------------------
 async function runFFmpeg(
   inputName: string,
@@ -153,20 +220,40 @@ async function runFFmpeg(
   }
 }
 
-function encodePcm(pcm: Float32Array, format: ExportFormat): Promise<Uint8Array> {
-  const codec = format === 'wav' ? ['-c:a', 'pcm_s16le'] : ENCODE_ARGS[format];
+function encodePcm(
+  pcm: Float32Array,
+  format: ExportFormat,
+  quality: QualityPreset,
+  filters: string[],
+): Promise<Uint8Array> {
+  const codec = format === 'wav' ? ['-c:a', 'pcm_s16le'] : encodeArgs(format, quality);
+  const filterArgs = filters.length ? ['-af', filters.join(',')] : [];
+  // loudnorm internally resamples to 192kHz; pin the rate whenever filtering.
+  const rateArgs = filters.length ? ['-ar', String(DECODE_RATE)] : [];
   return runFFmpeg(
     'in.pcm',
     new Uint8Array(pcm.buffer, pcm.byteOffset, pcm.byteLength),
-    ['-f', 'f32le', '-ar', String(DECODE_RATE), '-ac', '2', '-i', 'in.pcm', ...codec],
+    [
+      '-f', 'f32le', '-ar', String(DECODE_RATE), '-ac', '2', '-i', 'in.pcm',
+      ...filterArgs, ...codec, ...rateArgs,
+    ],
     `out.${format}`,
   );
 }
 
-async function transcodeStem(stem: string, format: ExportFormat): Promise<Uint8Array> {
+async function transcodeStem(
+  stem: string,
+  format: ExportFormat,
+  quality: QualityPreset,
+): Promise<Uint8Array> {
   const bytes = await fetchStemBytes(stem);
   // MP3 → MP3 is a pure remux: instant, and no generation loss.
-  const codec = format === 'mp3' ? ['-c:a', 'copy'] : format === 'wav' ? ['-c:a', 'pcm_s16le'] : ENCODE_ARGS[format];
+  const codec =
+    format === 'mp3'
+      ? ['-c:a', 'copy']
+      : format === 'wav'
+        ? ['-c:a', 'pcm_s16le']
+        : encodeArgs(format, quality);
   return runFFmpeg('stem.mp3', bytes, ['-i', 'stem.mp3', ...codec], `out.${format}`);
 }
 
@@ -189,20 +276,29 @@ export async function demoExportStem(
   project: Project,
   stem: string,
   format: ExportFormat,
+  options?: ExportOptions,
 ): Promise<ExportResponse> {
   try {
-    const bytes = await transcodeStem(stem, format);
+    const bytes = await transcodeStem(stem, format, options?.quality ?? 'standard');
     return toResponse(bytes, `${project.title} - ${stem}.${format}`, format);
   } finally {
     setPhase(IDLE_PHASE);
   }
 }
 
-export async function demoExportAll(project: Project, format: ExportFormat): Promise<ExportResponse> {
+export async function demoExportAll(
+  project: Project,
+  format: ExportFormat,
+  options?: ExportOptions,
+): Promise<ExportResponse> {
   try {
     const members: Record<string, Uint8Array> = {};
     for (const s of project.stems) {
-      members[`${s.type}.${format}`] = await transcodeStem(s.type, format);
+      members[`${s.type}.${format}`] = await transcodeStem(
+        s.type,
+        format,
+        options?.quality ?? 'standard',
+      );
     }
     // level 0: stems are already compressed (or huge WAVs) — speed over size.
     const zipped = zipSync(members, { level: 0 });
@@ -220,11 +316,13 @@ export async function demoExportMix(
   project: Project,
   format: ExportFormat,
   tracks: Record<string, TrackMixSpec>,
+  options?: ExportOptions,
 ): Promise<ExportResponse> {
   try {
     const rendered = await renderMix(tracks);
     const pcm = interleaveClipSafe(rendered);
-    const bytes = await encodePcm(pcm, format);
+    const filters = buildDemoMixFilters(options, rendered.length / DECODE_RATE);
+    const bytes = await encodePcm(pcm, format, options?.quality ?? 'standard', filters);
     return toResponse(bytes, `${project.title} - mix.${format}`, format);
   } finally {
     setPhase(IDLE_PHASE);

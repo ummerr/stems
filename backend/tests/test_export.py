@@ -88,6 +88,28 @@ def test_export_mix_loudnorm_hits_target_and_keeps_rate(store):
     assert float(np.max(np.abs(data))) > 0.2
 
 
+@requires_ffmpeg
+def test_export_mix_tempo_halves_duration(store):
+    sr = 44100
+    p = _complete_project(store, sr=sr)  # 1.0s stems
+    r = export_mix(store, p, {}, ExportFormat.wav, ExportOptions(tempo=2.0))
+    data, out_sr = sf.read(str(find_export_file(store, p.id, r.export_id)))
+    assert out_sr == sr
+    assert data.shape[0] == pytest.approx(sr * 0.5, rel=0.02)
+
+
+@requires_ffmpeg
+def test_export_mix_pitch_preserves_duration(store):
+    sr = 44100
+    p = _complete_project(store, sr=sr)
+    r = export_mix(store, p, {}, ExportFormat.wav, ExportOptions(pitch_semitones=12.0))
+    data, out_sr = sf.read(str(find_export_file(store, p.id, r.export_id)))
+    assert out_sr == sr
+    # atempo trims a fixed ~30ms window at the tail — 3% of this 1s fixture,
+    # inaudible on real-length songs.
+    assert data.shape[0] == pytest.approx(sr * 1.0, rel=0.05)
+
+
 def test_export_unknown_stem_raises(store):
     p = _complete_project(store)
     with pytest.raises(ExportError):

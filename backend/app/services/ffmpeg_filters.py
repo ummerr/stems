@@ -29,6 +29,50 @@ def fade_filters(fade_in_s: float, fade_out_s: float, duration_s: float) -> list
     return filters
 
 
+def atempo_chain(factor: float) -> list[str]:
+    """Decompose a tempo factor into atempo stages within [0.5, 2.0].
+
+    atempo accepts a wider range, but audio quality degrades outside that
+    band; chaining keeps every stage in the high-quality window while the
+    product still equals the requested factor.
+    """
+    if abs(factor - 1.0) < 1e-6:
+        return []
+    parts: list[float] = []
+    while factor < 0.5:
+        parts.append(0.5)
+        factor /= 0.5
+    while factor > 2.0:
+        parts.append(2.0)
+        factor /= 2.0
+    parts.append(factor)
+    return [f"atempo={f:.6g}" for f in parts if abs(f - 1.0) > 1e-6]
+
+
+def tempo_pitch_filters(
+    tempo: float, semitones: float, sample_rate: int, use_rubberband: bool = False
+) -> list[str]:
+    """Change speed without pitch (atempo) and/or pitch without speed.
+
+    The asetrate trick raises pitch *and* speed by ``ratio``; a compensating
+    ``atempo = tempo / ratio`` restores the intended tempo, so one pass covers
+    both knobs. When ffmpeg was built with rubberband, that filter does the
+    same job with better transient quality.
+    """
+    if abs(tempo - 1.0) < 1e-6 and abs(semitones) < 1e-6:
+        return []
+    ratio = 2 ** (semitones / 12)
+    if use_rubberband:
+        return [f"rubberband=tempo={tempo:.6g}:pitch={ratio:.6g}"]
+    if abs(semitones) < 1e-6:
+        return atempo_chain(tempo)
+    return [
+        f"asetrate={round(sample_rate * ratio)}",
+        f"aresample={sample_rate}",
+        *atempo_chain(tempo / ratio),
+    ]
+
+
 def loudnorm_measure_filter(target_lufs: float) -> str:
     """First pass: analyse only, printing measured stats as JSON to stderr.
 

@@ -6,6 +6,8 @@ const QUALITY_LABEL: Record<QualityPreset, string> = {
   max: 'Max',
 };
 
+const TEMPOS = [0.5, 0.75, 1, 1.25, 1.5, 2];
+
 // Lossless formats have no quality knob to show.
 const LOSSLESS: ExportFormat[] = ['wav', 'flac'];
 
@@ -93,8 +95,45 @@ export function ExportOptionsPanel({ format, options, onChange }: Props) {
         </span>
       </div>
 
+      <div className="export-option-row">
+        <span className="export-option-label">Tempo</span>
+        <select
+          className="format-select"
+          value={String(options.tempo)}
+          onChange={(e) => set({ tempo: Number(e.target.value) })}
+          aria-label="Export tempo (pitch preserved)"
+          title="Change speed without changing pitch"
+        >
+          {TEMPOS.map((s) => (
+            <option key={s} value={String(s)}>
+              {s}×
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="export-option-row">
+        <span className="export-option-label">Pitch</span>
+        <span className="export-option-control">
+          <input
+            className="export-num"
+            type="number"
+            min={-12}
+            max={12}
+            step={1}
+            value={options.pitchSemitones}
+            onChange={(e) =>
+              set({ pitchSemitones: Math.max(-12, Math.min(12, Number(e.target.value))) })
+            }
+            aria-label="Pitch shift in semitones (duration preserved)"
+            title="Shift pitch without changing speed"
+          />
+          <span className="faint">st</span>
+        </span>
+      </div>
+
       <div className="faint export-option-note">
-        Loudness and fades apply to “Export mix”. Stem saves are untouched copies.
+        Loudness, fades, tempo and pitch apply to “Export mix”. Stem saves are untouched copies.
       </div>
     </div>
   );

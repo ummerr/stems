@@ -59,6 +59,11 @@
   color: var(--accent);
 }
 
+.rate-export-toggle.active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 .export-options {
   display: flex;
   flex-wrap: wrap;

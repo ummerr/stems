@@ -17,7 +17,14 @@
  * error UI explains the limitation instead of showing a crash.
  */
 
-import type { ExportFormat, Health, Project, ProjectSummary, TrackMixSpec } from '../types';
+import type {
+  ExportFormat,
+  ExportOptions,
+  Health,
+  Project,
+  ProjectSummary,
+  TrackMixSpec,
+} from '../types';
 
 export const IS_DEMO = import.meta.env.VITE_DEMO === '1';
 
@@ -90,16 +97,17 @@ async function runBrowserExport(kind: string, body: string | null): Promise<Resp
     stem?: string;
     format?: ExportFormat;
     tracks?: Record<string, TrackMixSpec>;
+    options?: ExportOptions;
   };
   const format = payload.format ?? 'wav';
   try {
     if (kind === 'stem') {
-      return json(await ff.demoExportStem(manifest, payload.stem ?? '', format));
+      return json(await ff.demoExportStem(manifest, payload.stem ?? '', format, payload.options));
     }
     if (kind === 'all') {
-      return json(await ff.demoExportAll(manifest, format));
+      return json(await ff.demoExportAll(manifest, format, payload.options));
     }
-    return json(await ff.demoExportMix(manifest, format, payload.tracks ?? {}));
+    return json(await ff.demoExportMix(manifest, format, payload.tracks ?? {}, payload.options));
   } catch (e) {
     return json(
       {

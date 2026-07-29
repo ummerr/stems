@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { interleaveClipSafe } from './ffmpegExport';
+import { atempoChain, buildDemoMixFilters, interleaveClipSafe } from './ffmpegExport';
+import { DEFAULT_EXPORT_OPTIONS } from '../types';
 
 /** jsdom has no AudioBuffer; a minimal stand-in is enough for the pure math. */
 function fakeBuffer(channels: number[][]): AudioBuffer {
@@ -49,5 +50,56 @@ describe('interleaveClipSafe', () => {
     const out = interleaveClipSafe(fakeBuffer([[0.9], [-0.9]]));
     expect(out[0]).toBeCloseTo(0.9);
     expect(out[1]).toBeCloseTo(-0.9);
+  });
+});
+
+describe('atempoChain', () => {
+  it.each([0.25, 0.4, 1.5, 2.0, 3.7])('keeps every stage in [0.5, 2] for %s', (factor) => {
+    const product = atempoChain(factor)
+      .map((f) => Number(f.split('=')[1]))
+      .reduce((a, b) => {
+        expect(b).toBeGreaterThanOrEqual(0.5);
+        expect(b).toBeLessThanOrEqual(2.0);
+        return a * b;
+      }, 1);
+    expect(product).toBeCloseTo(factor, 4);
+  });
+
+  it('is empty at unity', () => {
+    expect(atempoChain(1)).toEqual([]);
+  });
+});
+
+describe('buildDemoMixFilters', () => {
+  it('is empty for default options', () => {
+    expect(buildDemoMixFilters(DEFAULT_EXPORT_OPTIONS, 90)).toEqual([]);
+    expect(buildDemoMixFilters(undefined, 90)).toEqual([]);
+  });
+
+  it('orders fades before tempo before loudnorm', () => {
+    const filters = buildDemoMixFilters(
+      {
+        ...DEFAULT_EXPORT_OPTIONS,
+        fadeInSeconds: 1,
+        fadeOutSeconds: 2,
+        tempo: 1.5,
+        loudnessNormalize: true,
+      },
+      90,
+    );
+    expect(filters).toEqual([
+      'afade=t=in:st=0:d=1',
+      'afade=t=out:st=88:d=2',
+      'atempo=1.5',
+      'loudnorm=I=-14:TP=-1:LRA=11',
+    ]);
+  });
+
+  it('uses the asetrate trick for pitch, compensating tempo', () => {
+    const filters = buildDemoMixFilters(
+      { ...DEFAULT_EXPORT_OPTIONS, pitchSemitones: 12 },
+      90,
+    );
+    expect(filters).toEqual(['asetrate=88200', 'aresample=44100', 'atempo=0.5']);
   });
 });

@@ -22,12 +22,13 @@ from pathlib import Path
 
 from app.core.logging_config import get_logger
 from app.schemas.project import Project
-from app.services.dependency_check import encoder_available
+from app.services.dependency_check import encoder_available, filter_available
 from app.services.ffmpeg_filters import (
     fade_filters,
     loudnorm_apply_filter,
     loudnorm_measure_filter,
     parse_loudnorm_json,
+    tempo_pitch_filters,
 )
 from app.services.mixing import TrackMix, render_mix, write_wav
 from app.services.project_store import ProjectStore
@@ -59,9 +60,17 @@ class ExportOptions:
     loudness_target_lufs: float = -14.0
     fade_in_seconds: float = 0.0
     fade_out_seconds: float = 0.0
+    tempo: float = 1.0  # speed factor, pitch preserved
+    pitch_semitones: float = 0.0  # pitch shift, duration preserved
 
     def wants_post_processing(self) -> bool:
-        return self.loudness_normalize or self.fade_in_seconds > 0 or self.fade_out_seconds > 0
+        return (
+            self.loudness_normalize
+            or self.fade_in_seconds > 0
+            or self.fade_out_seconds > 0
+            or abs(self.tempo - 1.0) > 1e-6
+            or abs(self.pitch_semitones) > 1e-6
+        )
 
 
 # Codec arguments per format and preset. "standard" for MP3 reproduces the
@@ -190,7 +199,15 @@ def export_mix(
         wav_tmp = Path(tmp) / "mix.wav"
         write_wav(mix, wav_tmp)
 
+        # Order matters: fades are placed against the duration the user heard,
+        # then time/pitch stretch, then loudnorm measures the final signal.
         filters = fade_filters(options.fade_in_seconds, options.fade_out_seconds, duration_s)
+        filters += tempo_pitch_filters(
+            options.tempo,
+            options.pitch_semitones,
+            mix.sample_rate,
+            use_rubberband=filter_available("rubberband"),
+        )
         output_args: list[str] = []
         if options.loudness_normalize:
             measured = _measure_loudnorm(wav_tmp, filters, options.loudness_target_lufs)

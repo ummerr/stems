@@ -279,6 +279,18 @@ function Mixer({
           >
             {ex.busy === 'all' ? 'Exporting…' : 'Export all (ZIP)'}
           </button>
+          {t.rate !== 1 && (
+            <button
+              className={`btn rate-export-toggle ${options.tempo === t.rate ? 'active' : ''}`}
+              onClick={() =>
+                setOptions((o) => ({ ...o, tempo: o.tempo === t.rate ? 1 : t.rate }))
+              }
+              aria-pressed={options.tempo === t.rate}
+              title={`Export the mix at the current ${t.rate}× playback speed (pitch preserved)`}
+            >
+              at {t.rate}×
+            </button>
+          )}
           <button
             className="btn btn-primary"
             disabled={ex.busy !== null || t.loading}

@@ -9,10 +9,12 @@ import pytest
 
 from app.services.export import _CODEC_ARGS, ExportFormat, ExportOptions, QualityPreset
 from app.services.ffmpeg_filters import (
+    atempo_chain,
     fade_filters,
     loudnorm_apply_filter,
     loudnorm_measure_filter,
     parse_loudnorm_json,
+    tempo_pitch_filters,
 )
 
 # Trimmed real output of a loudnorm print_format=json measure pass.
@@ -95,3 +97,47 @@ def test_options_post_processing_detection():
     assert ExportOptions(loudness_normalize=True).wants_post_processing()
     assert ExportOptions(fade_in_seconds=0.5).wants_post_processing()
     assert ExportOptions(fade_out_seconds=3.0).wants_post_processing()
+    assert ExportOptions(tempo=1.25).wants_post_processing()
+    assert ExportOptions(pitch_semitones=-3).wants_post_processing()
+
+
+@pytest.mark.parametrize("factor", [0.25, 0.4, 0.5, 0.75, 1.0, 1.5, 2.0, 3.7, 4.0])
+def test_atempo_chain_decomposition(factor):
+    chain = atempo_chain(factor)
+    product = 1.0
+    for entry in chain:
+        value = float(entry.split("=")[1])
+        assert 0.5 <= value <= 2.0
+        product *= value
+    assert product == pytest.approx(factor, rel=1e-4)
+
+
+def test_atempo_chain_identity_is_empty():
+    assert atempo_chain(1.0) == []
+
+
+def test_tempo_pitch_filters_tempo_only():
+    assert tempo_pitch_filters(1.5, 0.0, 44100) == ["atempo=1.5"]
+
+
+def test_tempo_pitch_filters_pitch_only_preserves_duration():
+    # +12 semitones: asetrate doubles pitch and speed; atempo 0.5 restores it.
+    chain = tempo_pitch_filters(1.0, 12.0, 44100)
+    assert chain == ["asetrate=88200", "aresample=44100", "atempo=0.5"]
+
+
+def test_tempo_pitch_filters_combined():
+    # tempo 2.0 with +12 semitones: asetrate already doubles speed, so no
+    # atempo stage is needed at all.
+    chain = tempo_pitch_filters(2.0, 12.0, 44100)
+    assert chain == ["asetrate=88200", "aresample=44100"]
+
+
+def test_tempo_pitch_filters_rubberband_path():
+    chain = tempo_pitch_filters(1.5, -5.0, 44100, use_rubberband=True)
+    assert len(chain) == 1
+    assert chain[0].startswith("rubberband=tempo=1.5:pitch=0.7")
+
+
+def test_tempo_pitch_filters_identity_is_empty():
+    assert tempo_pitch_filters(1.0, 0.0, 44100) == []
