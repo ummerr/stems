@@ -3,39 +3,27 @@ import { ApiError, api } from '../../lib/api';
 import { DemoExportProgress } from '../../components/DemoExportProgress';
 import { ErrorPanel } from '../../components/ErrorPanel';
 import { ExportOptionsPanel } from '../export/ExportOptionsPanel';
+import { VideoExportPanel } from '../export/VideoExportPanel';
 import { IS_DEMO } from '../../lib/demo';
 import { useExport } from '../export/useExport';
+import { useVideoExport } from '../export/useVideoExport';
 import { formatDuration } from '../../lib/format';
 import {
   DEFAULT_EXPORT_OPTIONS,
+  DEFAULT_VIDEO_OPTIONS,
   type ExportFormat,
   type ExportOptions,
   type Project,
   type TrackAnalysis,
+  type VideoExportOptions,
 } from '../../types';
 import { Waveform } from './Waveform';
 import { useAnalysis } from './useAnalysis';
 import { useTransport } from './useTransport';
 import { applicablePresets, matchPreset, resolvePreset } from './presets';
 import { MIN_LOOP } from '../../lib/transport';
+import { STEM_COLOR, STEM_LABEL } from '../../lib/stemMeta';
 import './mixer.css';
-
-const STEM_LABEL: Record<string, string> = {
-  vocals: 'Vocals',
-  drums: 'Drums',
-  bass: 'Bass',
-  other: 'Other',
-  instrumental: 'Instrumental',
-};
-
-// A colour per stem so a glance at the waveforms tells you which row is which.
-const STEM_COLOR: Record<string, string> = {
-  vocals: '#f0883e',
-  drums: '#e5534b',
-  bass: '#3fb950',
-  other: '#a371f7',
-  instrumental: '#2f81f7',
-};
 
 const SPEEDS = [0.5, 0.75, 1, 1.25];
 
@@ -134,10 +122,15 @@ function Mixer({
 }) {
   const t = useTransport(project);
   const ex = useExport(project.id);
+  const vex = useVideoExport();
   const [format, setFormat] = useState<ExportFormat>(defaultFormat);
   const [options, setOptions] = useState<ExportOptions>(DEFAULT_EXPORT_OPTIONS);
+  const [videoOptions, setVideoOptions] = useState<VideoExportOptions>(DEFAULT_VIDEO_OPTIONS);
   const [showOptions, setShowOptions] = useState(false);
+  const [showVideo, setShowVideo] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
+  // One wasm engine: an audio export and a video render can't run together.
+  const exportBusy = ex.busy !== null || vex.busy;
   const progress = t.duration > 0 ? t.position / t.duration : 0;
 
   const stemIds = useMemo(() => t.stems.map((s) => s.id), [t.stems]);
@@ -272,9 +265,20 @@ function Mixer({
           >
             ⚙
           </button>
+          {IS_DEMO && (
+            <button
+              className={`btn video-btn ${showVideo ? 'active' : ''}`}
+              onClick={() => setShowVideo((v) => !v)}
+              aria-expanded={showVideo}
+              aria-label="Video export"
+              title="Render the mix as an MP4 music video, in your browser"
+            >
+              🎬 Video
+            </button>
+          )}
           <button
             className="btn"
-            disabled={ex.busy !== null || t.loading}
+            disabled={exportBusy || t.loading}
             onClick={() => void ex.exportAll(format, options)}
           >
             {ex.busy === 'all' ? 'Exporting…' : 'Export all (ZIP)'}
@@ -293,7 +297,7 @@ function Mixer({
           )}
           <button
             className="btn btn-primary"
-            disabled={ex.busy !== null || t.loading}
+            disabled={exportBusy || t.loading}
             onClick={() => void ex.exportMix(format, t.stems, options)}
             title="Bounce what you're hearing now into a single file"
           >
@@ -306,13 +310,25 @@ function Mixer({
         <ExportOptionsPanel format={format} options={options} onChange={setOptions} />
       )}
 
+      {IS_DEMO && showVideo && (
+        <VideoExportPanel
+          project={project}
+          stems={t.stems}
+          audioOptions={options}
+          options={videoOptions}
+          onChange={setVideoOptions}
+          video={vex}
+          audioBusy={ex.busy !== null || t.loading}
+        />
+      )}
+
       {IS_DEMO && <DemoExportProgress />}
 
-      {(t.error || ex.error) && (
+      {(t.error || ex.error || vex.error) && (
         <ErrorPanel
           title={t.error ? 'Could not load audio' : 'Export failed'}
-          detail={(t.error ?? ex.error) as string}
-          onDismiss={t.error ? undefined : ex.clearError}
+          detail={(t.error ?? ex.error ?? vex.error) as string}
+          onDismiss={t.error ? undefined : ex.error ? ex.clearError : vex.clearError}
         />
       )}
 
@@ -492,7 +508,7 @@ function Mixer({
                 </button>
                 <button
                   className="btn export-stem-btn"
-                  disabled={ex.busy !== null}
+                  disabled={exportBusy}
                   onClick={() => void ex.exportStem(s.id, format, options)}
                   title={`Download just this stem as ${format.toUpperCase()}`}
                   aria-label={`Export ${s.id}`}

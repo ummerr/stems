@@ -107,6 +107,30 @@
   font-size: 12px;
 }
 
+.video-btn.active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.video-style-toggle {
+  flex-wrap: wrap;
+}
+
+.video-title-input {
+  background: var(--bg-elev);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  color: var(--text);
+  padding: 5px 8px;
+  font-size: 12px;
+  width: 220px;
+}
+
+.video-render-row {
+  flex-basis: 100%;
+  gap: 12px;
+}
+
 .track-stats {
   margin-top: 2px;
   font-size: 11px;
