@@ -25,7 +25,7 @@ import type {
   QualityPreset,
   TrackMixSpec,
 } from '../types';
-import { DEMO_BASE } from './demo';
+import { demoAssetBase } from './demo';
 import { IDLE_PHASE, setExportPhase as setPhase } from './exportProgress';
 
 const DECODE_RATE = 44100;
@@ -59,12 +59,35 @@ const MIME: Record<string, string> = {
   ogg: 'audio/ogg',
   m4a: 'audio/mp4',
   zip: 'application/zip',
+  mp4: 'video/mp4',
 };
 
 // --- Engine singleton -----------------------------------------------------
 let enginePromise: Promise<FFmpeg> | null = null;
 
-function getFFmpeg(): Promise<FFmpeg> {
+// Where 'progress' events go. The engine is single-threaded — one job runs at
+// a time — so a module-level sink swapped per job is race-free. Video jobs
+// route progress to the 'video' phase; audio jobs keep the default.
+type ProgressSink = (ratio: number) => void;
+const defaultSink: ProgressSink = (ratio) => setPhase({ kind: 'encode', ratio });
+let progressSink: ProgressSink = defaultSink;
+
+/** Terminate the engine (aborting any in-flight exec) and forget it, so the
+ *  next export loads a fresh instance. Used by video-export cancel. */
+export async function resetEngine(): Promise<void> {
+  const pending = enginePromise;
+  enginePromise = null;
+  progressSink = defaultSink;
+  if (pending) {
+    try {
+      (await pending).terminate();
+    } catch {
+      // engine never finished loading — nothing to terminate
+    }
+  }
+}
+
+export function getFFmpeg(): Promise<FFmpeg> {
   if (!enginePromise) {
     enginePromise = (async () => {
       const ffmpeg = new FFmpeg();
@@ -85,7 +108,7 @@ function getFFmpeg(): Promise<FFmpeg> {
       ]);
       await ffmpeg.load({ coreURL, wasmURL });
       ffmpeg.on('progress', ({ progress }) => {
-        setPhase({ kind: 'encode', ratio: Math.min(1, Math.max(0, progress)) });
+        progressSink(Math.min(1, Math.max(0, progress)));
       });
       return ffmpeg;
     })().catch((e) => {
@@ -97,26 +120,30 @@ function getFFmpeg(): Promise<FFmpeg> {
 }
 
 // --- Audio helpers --------------------------------------------------------
-async function fetchStemBytes(stem: string): Promise<Uint8Array> {
-  const res = await fetch(`${DEMO_BASE}/stems/${stem}.mp3`);
+async function fetchStemBytes(project: Project, stem: string): Promise<Uint8Array> {
+  const base = await demoAssetBase(project.id);
+  const res = await fetch(`${base}/stems/${stem}.mp3`);
   if (!res.ok) throw new Error(`demo stem '${stem}' missing (${res.status})`);
   return new Uint8Array(await res.arrayBuffer());
 }
 
-async function decodeStem(stem: string): Promise<AudioBuffer> {
-  const bytes = await fetchStemBytes(stem);
+export async function decodeStem(project: Project, stem: string): Promise<AudioBuffer> {
+  const bytes = await fetchStemBytes(project, stem);
   // Decode on an offline context pinned to 44.1k so the device's output rate
   // (often 48k) never skews the render.
   const scratch = new OfflineAudioContext(2, 1, DECODE_RATE);
   return scratch.decodeAudioData(bytes.buffer as ArrayBuffer);
 }
 
-async function renderMix(tracks: Record<string, TrackMixSpec>): Promise<AudioBuffer> {
+export async function renderMix(
+  project: Project,
+  tracks: Record<string, TrackMixSpec>,
+): Promise<AudioBuffer> {
   const audible = Object.entries(tracks).filter(([, t]) => !t.muted && t.gain > 0);
   if (audible.length === 0) {
     throw new Error('No audible stems to export (all muted or zero gain).');
   }
-  const buffers = await Promise.all(audible.map(([stem]) => decodeStem(stem)));
+  const buffers = await Promise.all(audible.map(([stem]) => decodeStem(project, stem)));
   const frames = Math.max(...buffers.map((b) => b.length));
   const ctx = new OfflineAudioContext(2, frames, DECODE_RATE);
   buffers.forEach((buf, i) => {
@@ -168,10 +195,10 @@ export function atempoChain(factor: number): string[] {
   return parts.filter((f) => Math.abs(f - 1) > 1e-6).map((f) => `atempo=${+f.toFixed(6)}`);
 }
 
-/** The mix post-processing chain, mirroring the backend's order:
- *  fades → tempo/pitch → loudnorm (single-pass here — good enough for a
- *  demo, and it keeps every export to one FFmpeg run). */
-export function buildDemoMixFilters(options: ExportOptions | undefined, durationS: number): string[] {
+/** Fades → tempo/pitch, mirroring the backend's order. Video exports apply
+ *  this chain before splitting audio to the visualizer, so the visuals see
+ *  the same signal the soundtrack carries. */
+export function buildShapingFilters(options: ExportOptions | undefined, durationS: number): string[] {
   if (!options) return [];
   const filters: string[] = [];
   if (options.fadeInSeconds > 0) {
@@ -192,32 +219,62 @@ export function buildDemoMixFilters(options: ExportOptions | undefined, duration
   } else {
     filters.push(...atempoChain(tempo));
   }
-  if (options.loudnessNormalize) {
-    filters.push(`loudnorm=I=${options.loudnessTargetLufs}:TP=-1:LRA=11`);
-  }
   return filters;
 }
 
+/** Single-pass loudnorm (good enough for a demo, and it keeps every export
+ *  to one FFmpeg run). Kept apart from the shaping chain so video exports
+ *  can normalize the soundtrack without feeding loudnorm to the visuals. */
+export function buildLoudnormFilter(options: ExportOptions | undefined): string[] {
+  if (!options?.loudnessNormalize) return [];
+  return [`loudnorm=I=${options.loudnessTargetLufs}:TP=-1:LRA=11`];
+}
+
+/** The mix post-processing chain: fades → tempo/pitch → loudnorm. */
+export function buildDemoMixFilters(options: ExportOptions | undefined, durationS: number): string[] {
+  return [...buildShapingFilters(options, durationS), ...buildLoudnormFilter(options)];
+}
+
 // --- FFmpeg jobs ----------------------------------------------------------
-async function runFFmpeg(
-  inputName: string,
-  inputBytes: Uint8Array,
+export interface JobInput {
+  name: string;
+  bytes: Uint8Array;
+}
+
+/** Run one FFmpeg invocation over any number of MEMFS inputs. `args` must
+ *  contain the full `-i` list; the output name is appended. Inputs and output
+ *  are deleted afterwards; long-lived files (the drawtext font) are written
+ *  outside this helper and survive across jobs. */
+export async function runFFmpegJob(
+  inputs: JobInput[],
   args: string[],
   outputName: string,
+  onProgress?: ProgressSink,
 ): Promise<Uint8Array> {
   const ffmpeg = await getFFmpeg();
-  setPhase({ kind: 'encode', ratio: 0 });
+  if (onProgress) progressSink = onProgress;
+  progressSink(0);
   try {
-    await ffmpeg.writeFile(inputName, inputBytes);
+    for (const input of inputs) await ffmpeg.writeFile(input.name, input.bytes);
     const code = await ffmpeg.exec([...args, outputName]);
     if (code !== 0) throw new Error(`FFmpeg exited with code ${code}`);
     const data = (await ffmpeg.readFile(outputName)) as Uint8Array;
     return data;
   } finally {
+    progressSink = defaultSink;
     // Keep MEMFS small between jobs; ignore files that were never written.
-    await ffmpeg.deleteFile(inputName).catch(() => {});
+    for (const input of inputs) await ffmpeg.deleteFile(input.name).catch(() => {});
     await ffmpeg.deleteFile(outputName).catch(() => {});
   }
+}
+
+function runFFmpeg(
+  inputName: string,
+  inputBytes: Uint8Array,
+  args: string[],
+  outputName: string,
+): Promise<Uint8Array> {
+  return runFFmpegJob([{ name: inputName, bytes: inputBytes }], args, outputName);
 }
 
 function encodePcm(
@@ -242,11 +299,12 @@ function encodePcm(
 }
 
 async function transcodeStem(
+  project: Project,
   stem: string,
   format: ExportFormat,
   quality: QualityPreset,
 ): Promise<Uint8Array> {
-  const bytes = await fetchStemBytes(stem);
+  const bytes = await fetchStemBytes(project, stem);
   // MP3 → MP3 is a pure remux: instant, and no generation loss.
   const codec =
     format === 'mp3'
@@ -258,11 +316,20 @@ async function transcodeStem(
 }
 
 // --- Public API (mirrors the backend's ExportResponse contract) -----------
-function toResponse(bytes: Uint8Array | Blob, filename: string, format: string): ExportResponse {
+const liveUrls = new Set<string>();
+
+export function toResponse(bytes: Uint8Array | Blob, filename: string, format: string): ExportResponse {
   const blob = bytes instanceof Blob ? bytes : new Blob([bytes as BlobPart], { type: MIME[format] ?? 'application/octet-stream' });
+  // Free earlier exports now that a new one supersedes them, and give this one
+  // a generous fallback window — video files are large and users linger on
+  // the save dialog.
+  liveUrls.forEach((url) => URL.revokeObjectURL(url));
+  liveUrls.clear();
   const downloadUrl = URL.createObjectURL(blob);
-  // Give the browser ample time to start the download, then free the memory.
-  setTimeout(() => URL.revokeObjectURL(downloadUrl), 60_000);
+  liveUrls.add(downloadUrl);
+  setTimeout(() => {
+    if (liveUrls.delete(downloadUrl)) URL.revokeObjectURL(downloadUrl);
+  }, 600_000);
   return {
     exportId: crypto.randomUUID(),
     filename,
@@ -279,7 +346,7 @@ export async function demoExportStem(
   options?: ExportOptions,
 ): Promise<ExportResponse> {
   try {
-    const bytes = await transcodeStem(stem, format, options?.quality ?? 'standard');
+    const bytes = await transcodeStem(project, stem, format, options?.quality ?? 'standard');
     return toResponse(bytes, `${project.title} - ${stem}.${format}`, format);
   } finally {
     setPhase(IDLE_PHASE);
@@ -295,6 +362,7 @@ export async function demoExportAll(
     const members: Record<string, Uint8Array> = {};
     for (const s of project.stems) {
       members[`${s.type}.${format}`] = await transcodeStem(
+        project,
         s.type,
         format,
         options?.quality ?? 'standard',
@@ -319,7 +387,7 @@ export async function demoExportMix(
   options?: ExportOptions,
 ): Promise<ExportResponse> {
   try {
-    const rendered = await renderMix(tracks);
+    const rendered = await renderMix(project, tracks);
     const pcm = interleaveClipSafe(rendered);
     const filters = buildDemoMixFilters(options, rendered.length / DECODE_RATE);
     const bytes = await encodePcm(pcm, format, options?.quality ?? 'standard', filters);

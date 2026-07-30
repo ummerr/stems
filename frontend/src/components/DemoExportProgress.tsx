@@ -9,23 +9,30 @@ import { getExportPhase, subscribeExportPhase } from '../lib/exportProgress';
 
 const mb = (n: number) => Math.max(0, n / (1024 * 1024)).toFixed(0);
 
+const eta = (s: number) =>
+  s >= 90 ? `~${Math.round(s / 60)} min left` : `~${Math.max(5, Math.round(s / 5) * 5)}s left`;
+
 export function DemoExportProgress() {
   const phase = useSyncExternalStore(subscribeExportPhase, getExportPhase);
   if (phase.kind === 'idle') return null;
 
   return (
     <div className="demo-export-toast card" role="status" aria-live="polite">
+      <span className="demo-export-spinner" aria-hidden>⟳</span>
       {phase.kind === 'engine' ? (
         <>
-          <span className="demo-export-spinner" aria-hidden>⟳</span>
           Loading FFmpeg engine ({mb(phase.loadedBytes)} / {mb(phase.totalBytes)} MB) — one-time
           download
         </>
-      ) : (
+      ) : phase.kind === 'render' ? (
+        <>Rendering mix…</>
+      ) : phase.kind === 'video' ? (
         <>
-          <span className="demo-export-spinner" aria-hidden>⟳</span>
-          Encoding in your browser… {Math.round(phase.ratio * 100)}%
+          Rendering video in your browser… {Math.round(phase.ratio * 100)}%
+          {phase.etaSeconds !== null && ` · ${eta(phase.etaSeconds)}`}
         </>
+      ) : (
+        <>Encoding in your browser… {Math.round(phase.ratio * 100)}%</>
       )}
     </div>
   );

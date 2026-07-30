@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { atempoChain, buildDemoMixFilters, interleaveClipSafe } from './ffmpegExport';
+import {
+  atempoChain,
+  buildDemoMixFilters,
+  buildLoudnormFilter,
+  buildShapingFilters,
+  interleaveClipSafe,
+} from './ffmpegExport';
 import { DEFAULT_EXPORT_OPTIONS } from '../types';
 
 /** jsdom has no AudioBuffer; a minimal stand-in is enough for the pure math. */
@@ -101,5 +107,24 @@ describe('buildDemoMixFilters', () => {
       90,
     );
     expect(filters).toEqual(['asetrate=88200', 'aresample=44100', 'atempo=0.5']);
+  });
+
+  // Video exports split the chain so loudnorm can stay off the visualizer
+  // branch; the two halves must still compose to exactly the audio chain.
+  it('equals shaping + loudnorm composed', () => {
+    const options = {
+      ...DEFAULT_EXPORT_OPTIONS,
+      fadeInSeconds: 1,
+      fadeOutSeconds: 2,
+      tempo: 1.5,
+      pitchSemitones: -3,
+      loudnessNormalize: true,
+    };
+    expect(buildDemoMixFilters(options, 90)).toEqual([
+      ...buildShapingFilters(options, 90),
+      ...buildLoudnormFilter(options),
+    ]);
+    expect(buildLoudnormFilter(DEFAULT_EXPORT_OPTIONS)).toEqual([]);
+    expect(buildLoudnormFilter(undefined)).toEqual([]);
   });
 });

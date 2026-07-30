@@ -138,6 +138,24 @@ export interface TrackAnalysis {
   key: string | null;
 }
 
+/** In-browser video export (demo only — the backend has no video routes). */
+export type VideoStyle = 'waves' | 'spectrum' | 'cqt' | 'scope' | 'stemgrid' | 'cover';
+
+export type VideoResolution = '640x360' | '1280x720';
+
+export interface VideoExportOptions {
+  style: VideoStyle;
+  resolution: VideoResolution;
+  /** Title drawn onto the video; drawtext-escaped by the filter builder. */
+  title: string;
+}
+
+export const DEFAULT_VIDEO_OPTIONS: VideoExportOptions = {
+  style: 'waves',
+  resolution: '640x360',
+  title: '',
+};
+
 export interface ExportResponse {
   exportId: string;
   filename: string;
