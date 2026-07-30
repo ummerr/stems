@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   VIDEO_PRESETS,
   buildCoverGraph,
+  buildSketchArgs,
   buildStemGridGraph,
   buildVideoOutputArgs,
   buildVisualizerGraph,
@@ -176,6 +177,56 @@ describe('buildVideoOutputArgs', () => {
     const args = buildVideoOutputArgs(6);
     const t = args.indexOf('-t');
     expect(t).toBeGreaterThan(-1);
+    expect(args[t + 1]).toBe('6');
+    expect(args.indexOf('-movflags')).toBeGreaterThan(t);
+  });
+});
+
+describe('buildSketchArgs', () => {
+  const mux = {
+    videoInput: 'sketch.h264',
+    audioInput: 'in.pcm',
+    sampleRate: 44100,
+    copyVideo: true,
+  };
+
+  it('remuxes pre-encoded frames without re-running libx264', () => {
+    const args = buildSketchArgs(spec360, mux);
+    expect(args.join(' ')).toContain('-framerate 24 -i sketch.h264');
+    expect(args.join(' ')).toContain('-c:v copy');
+    expect(args).not.toContain('libx264');
+    expect(args.join(' ')).toContain('-map 0:v -map [aout]');
+  });
+
+  it('encodes a JPEG sequence when WebCodecs was unavailable', () => {
+    const args = buildSketchArgs(spec360, {
+      ...mux,
+      videoInput: 'sketch%05d.jpg',
+      copyVideo: false,
+    });
+    expect(args.join(' ')).toContain('-framerate 24 -start_number 0 -i sketch%05d.jpg');
+    expect(args.join(' ')).toContain('-c:v libx264');
+    expect(args.join(' ')).toContain('-pix_fmt yuv420p');
+    expect(args).not.toContain('copy');
+  });
+
+  it('shapes and normalizes the soundtrack, and only the soundtrack', () => {
+    const args = buildSketchArgs(
+      { ...spec360, shaping: ['atempo=1.5'], loudnorm: ['loudnorm=I=-14:TP=-1:LRA=11'] },
+      mux,
+    );
+    const graph = args[args.indexOf('-filter_complex') + 1];
+    expect(graph).toBe('[1:a]atempo=1.5,loudnorm=I=-14:TP=-1:LRA=11[aout]');
+  });
+
+  it('passes the mix through untouched when nothing is set', () => {
+    const args = buildSketchArgs(spec360, mux);
+    expect(args[args.indexOf('-filter_complex') + 1]).toBe('[1:a]anull[aout]');
+  });
+
+  it('caps the duration before the muxer flags when asked', () => {
+    const args = buildSketchArgs(spec360, { ...mux, maxDurationS: 6 });
+    const t = args.indexOf('-t');
     expect(args[t + 1]).toBe('6');
     expect(args.indexOf('-movflags')).toBeGreaterThan(t);
   });

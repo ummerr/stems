@@ -9,6 +9,7 @@ export type ExportPhase =
   | { kind: 'engine'; loadedBytes: number; totalBytes: number }
   | { kind: 'encode'; ratio: number }
   | { kind: 'render' }
+  | { kind: 'sketch'; ratio: number; etaSeconds: number | null }
   | { kind: 'video'; ratio: number; etaSeconds: number | null };
 
 export const IDLE_PHASE: ExportPhase = { kind: 'idle' };

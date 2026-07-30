@@ -16,7 +16,11 @@ import type {
   Project,
   TrackMixSpec,
   VideoExportOptions,
+  VideoStyle,
 } from '../types';
+import { applyFadeEnvelope, extractFeatures, toMono } from './audioFeatures';
+import { SKETCH_STYLES, type SketchStyle } from './sketches';
+import { renderSketchFrames } from './sketchVideo';
 import {
   buildLoudnormFilter,
   buildShapingFilters,
@@ -33,6 +37,7 @@ import {
   FONT_PATH,
   VIDEO_PRESETS,
   buildCoverGraph,
+  buildSketchArgs,
   buildStemGridGraph,
   buildVideoOutputArgs,
   buildVisualizerGraph,
@@ -126,6 +131,85 @@ async function renderStemPcm(
   return floatToS16Mono(buf, gain, frames);
 }
 
+// --- Sketches -------------------------------------------------------------
+export function isSketchStyle(style: VideoStyle): style is SketchStyle {
+  return (SKETCH_STYLES as readonly string[]).includes(style);
+}
+
+/** Publish a phase with a straight-line ETA from the work done so far. */
+function phaseReporter(kind: 'sketch' | 'video'): (ratio: number) => void {
+  const startedAt = performance.now();
+  return (ratio) => {
+    const elapsed = (performance.now() - startedAt) / 1000;
+    const etaSeconds = ratio > 0.03 ? Math.round((elapsed / ratio) * (1 - ratio)) : null;
+    setPhase({ kind, ratio, etaSeconds });
+  };
+}
+
+/**
+ * V4: generative sketch videos. The mix is analysed into per-frame spectra
+ * and onsets, a canvas sketch draws every frame from those features, and
+ * FFmpeg's only job is to mux the finished picture with the shaped
+ * soundtrack — with WebCodecs available that mux is a stream copy, so the
+ * render costs about what the drawing costs and nothing more.
+ */
+async function exportSketch(
+  style: SketchStyle,
+  spec: VideoGraphSpec,
+  rendered: AudioBuffer,
+  mixBytes: Uint8Array,
+  audioOptions: ExportOptions | undefined,
+  tempo: number,
+  maxDurationS?: number,
+): Promise<Uint8Array> {
+  const { fps } = spec.preset;
+  const durationS = rendered.length / DECODE_RATE;
+  const mono = applyFadeEnvelope(
+    toMono(rendered),
+    DECODE_RATE,
+    audioOptions?.fadeInSeconds ?? 0,
+    audioOptions?.fadeOutSeconds ?? 0,
+  );
+  const features = extractFeatures(mono, DECODE_RATE, fps, Math.ceil(durationS * fps) + 1);
+
+  const outDurationS = Math.min(durationS / tempo, maxDurationS ?? Infinity);
+  const drawn = await renderSketchFrames({
+    style,
+    preset: spec.preset,
+    title: spec.title,
+    features,
+    frameCount: Math.max(1, Math.ceil(outDurationS * fps)),
+    tempo,
+    onProgress: phaseReporter('sketch'),
+    shouldCancel: () => cancelRequested,
+  });
+
+  const inputs: JobInput[] = [{ name: 'in.pcm', bytes: mixBytes }];
+  let videoInput: string;
+  if (drawn.kind === 'h264') {
+    videoInput = 'sketch.h264';
+    inputs.push({ name: videoInput, bytes: drawn.bytes });
+  } else {
+    videoInput = 'sketch%05d.jpg';
+    drawn.frames.forEach((bytes, i) =>
+      inputs.push({ name: `sketch${String(i).padStart(5, '0')}.jpg`, bytes }),
+    );
+  }
+  const report = phaseReporter('video');
+  return runFFmpegJob(
+    inputs,
+    buildSketchArgs(spec, {
+      videoInput,
+      audioInput: 'in.pcm',
+      sampleRate: DECODE_RATE,
+      copyVideo: drawn.kind === 'h264',
+      maxDurationS,
+    }),
+    'out.mp4',
+    (raw) => report(computeVideoRatio(raw, tempo)),
+  );
+}
+
 // --- Export ---------------------------------------------------------------
 export async function demoExportVideo(
   project: Project,
@@ -150,12 +234,22 @@ export async function demoExportVideo(
     };
 
     const mixPcm = interleaveClipSafe(rendered);
-    const inputs: JobInput[] = [
-      {
-        name: 'in.pcm',
-        bytes: new Uint8Array(mixPcm.buffer, mixPcm.byteOffset, mixPcm.byteLength),
-      },
-    ];
+    const mixBytes = new Uint8Array(mixPcm.buffer, mixPcm.byteOffset, mixPcm.byteLength);
+
+    if (isSketchStyle(videoOptions.style)) {
+      const drawn = await exportSketch(
+        videoOptions.style,
+        spec,
+        rendered,
+        mixBytes,
+        audioOptions,
+        tempo,
+        maxDurationS,
+      );
+      return toResponse(drawn, `${spec.title} - ${videoOptions.style}.mp4`, 'mp4');
+    }
+
+    const inputs: JobInput[] = [{ name: 'in.pcm', bytes: mixBytes }];
     const inputArgs = ['-f', 'f32le', '-ar', String(DECODE_RATE), '-ac', '2', '-i', 'in.pcm'];
     let graph: string;
 

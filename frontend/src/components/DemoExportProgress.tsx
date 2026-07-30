@@ -26,6 +26,11 @@ export function DemoExportProgress() {
         </>
       ) : phase.kind === 'render' ? (
         <>Rendering mix…</>
+      ) : phase.kind === 'sketch' ? (
+        <>
+          Drawing the sketch… {Math.round(phase.ratio * 100)}%
+          {phase.etaSeconds !== null && ` · ${eta(phase.etaSeconds)}`}
+        </>
       ) : phase.kind === 'video' ? (
         <>
           Rendering video in your browser… {Math.round(phase.ratio * 100)}%

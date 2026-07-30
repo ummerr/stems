@@ -9,6 +9,7 @@
  */
 
 import type { VideoResolution, VideoStyle } from '../types';
+import type { SketchStyle } from './sketches';
 
 export interface VideoPreset {
   width: number;
@@ -127,7 +128,7 @@ function audioHead(spec: VideoGraphSpec): string[] {
   ];
 }
 
-export type VisualizerStyle = Exclude<VideoStyle, 'stemgrid' | 'cover'>;
+export type VisualizerStyle = Exclude<VideoStyle, 'stemgrid' | 'cover' | SketchStyle>;
 
 /** V1: full-mix visualizer — one audio-reactive filter fills the frame. */
 export function buildVisualizerGraph(style: VisualizerStyle, spec: VideoGraphSpec): string {
@@ -264,6 +265,50 @@ export function buildVideoOutputArgs(maxDurationS?: number): string[] {
     '-b:a', '192k',
     '-ar', '44100',
     ...(maxDurationS ? ['-t', String(maxDurationS)] : []),
+    '-movflags', '+faststart',
+    '-shortest',
+  ];
+}
+
+export interface SketchMuxSpec {
+  /** MEMFS name of the pre-rendered visuals: an Annex-B H.264 elementary
+   *  stream, or an image2 pattern like `sketch%05d.jpg`. */
+  videoInput: string;
+  /** MEMFS name of the raw f32le stereo mix. */
+  audioInput: string;
+  sampleRate: number;
+  /** True for the H.264 stream — the frames are already encoded, so the whole
+   *  job is a remux and libx264 never runs. */
+  copyVideo: boolean;
+  maxDurationS?: number;
+}
+
+/**
+ * The FFmpeg job behind a sketch export: take frames the browser already
+ * drew, take the mix as raw PCM, shape and normalize the audio, and mux the
+ * two into an MP4. Unlike the visualizer graphs there is no video filtering
+ * here — the picture was finished on the canvas.
+ */
+export function buildSketchArgs(spec: VideoGraphSpec, mux: SketchMuxSpec): string[] {
+  const audio = chain([...spec.shaping, ...spec.loudnorm]);
+  return [
+    '-framerate', String(spec.preset.fps),
+    ...(mux.copyVideo ? [] : ['-start_number', '0']),
+    '-i', mux.videoInput,
+    '-f', 'f32le',
+    '-ar', String(mux.sampleRate),
+    '-ac', '2',
+    '-i', mux.audioInput,
+    '-filter_complex', `[1:a]${audio}[aout]`,
+    '-map', '0:v',
+    '-map', '[aout]',
+    ...(mux.copyVideo
+      ? ['-c:v', 'copy']
+      : ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '26', '-pix_fmt', 'yuv420p']),
+    '-c:a', 'aac',
+    '-b:a', '192k',
+    '-ar', '44100',
+    ...(mux.maxDurationS ? ['-t', String(mux.maxDurationS)] : []),
     '-movflags', '+faststart',
     '-shortest',
   ];

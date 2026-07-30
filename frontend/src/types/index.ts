@@ -138,8 +138,20 @@ export interface TrackAnalysis {
   key: string | null;
 }
 
-/** In-browser video export (demo only — the backend has no video routes). */
-export type VideoStyle = 'waves' | 'spectrum' | 'cqt' | 'scope' | 'stemgrid' | 'cover';
+/** In-browser video export (demo only — the backend has no video routes).
+ *  The first six are FFmpeg filter graphs; the last four are generative
+ *  canvas sketches driven by the analysis in lib/audioFeatures. */
+export type VideoStyle =
+  | 'waves'
+  | 'spectrum'
+  | 'cqt'
+  | 'scope'
+  | 'stemgrid'
+  | 'cover'
+  | 'bloom'
+  | 'flow'
+  | 'terrain'
+  | 'orbit';
 
 export type VideoResolution = '640x360' | '1280x720';
 

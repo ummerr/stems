@@ -4,6 +4,13 @@ import type { TrackState } from '../../lib/transport';
 import type { ExportOptions, Project, VideoExportOptions, VideoStyle } from '../../types';
 import type { VideoExportApi } from './useVideoExport';
 
+/** FFmpeg filter-graph styles: the audio drives a built-in visualizer. */
+const VISUALIZER_STYLES: VideoStyle[] = ['waves', 'spectrum', 'cqt', 'scope', 'stemgrid', 'cover'];
+
+/** Canvas sketches: the mix is analysed into spectra and onsets, and a
+ *  generative drawing is rendered frame by frame from them. */
+const SKETCH_STYLES: VideoStyle[] = ['bloom', 'flow', 'terrain', 'orbit'];
+
 const STYLE_LABEL: Record<VideoStyle, string> = {
   waves: 'Waveform',
   spectrum: 'Spectrogram',
@@ -11,10 +18,25 @@ const STYLE_LABEL: Record<VideoStyle, string> = {
   scope: 'Vectorscope',
   stemgrid: 'Stem grid',
   cover: 'Cover art',
+  bloom: 'Bloom',
+  flow: 'Ink flow',
+  terrain: 'Terrain',
+  orbit: 'Harmonograph',
+};
+
+const STYLE_HINT: Partial<Record<VideoStyle, string>> = {
+  bloom: 'A spectrum flower that turns with the bass and rings out on every hit',
+  flow: 'Ink particles swept through a flow field that twists with the mids',
+  terrain: 'The last few seconds of spectrum as a wireframe landscape',
+  orbit: 'A pendulum pen whose frequencies are pulled around by the music',
 };
 
 /** Honest render-time hints, measured on the demo track (90 s) on a typical
- *  laptop. showspectrum's scrolling redraw dominates its render, not x264. */
+ *  laptop. showspectrum's scrolling redraw dominates its render, not x264.
+ *  The sketches are the fastest styles despite drawing every frame in JS:
+ *  WebCodecs encodes them and FFmpeg only remuxes, so libx264 never runs and
+ *  720p costs barely more than 360p. Browsers without WebCodecs fall back to
+ *  a JPEG sequence and take a few times longer — hence the caveat below. */
 const ESTIMATE: Record<VideoStyle, [string, string]> = {
   waves: ['~25 s', '~1½ min'],
   spectrum: ['~2 min', '~6 min'],
@@ -22,6 +44,10 @@ const ESTIMATE: Record<VideoStyle, [string, string]> = {
   scope: ['~20 s', '~1 min'],
   stemgrid: ['~20 s', '~1¼ min'],
   cover: ['~25 s', '~1¼ min'],
+  bloom: ['~10 s', '~15 s'],
+  flow: ['~10 s', '~15 s'],
+  terrain: ['~10 s', '~15 s'],
+  orbit: ['~10 s', '~15 s'],
 };
 
 /** Downscale + re-encode a user image on a canvas before it reaches the wasm
@@ -68,10 +94,16 @@ export function VideoExportPanel({
   const fileRef = useRef<HTMLInputElement>(null);
 
   const gridable = stems.length >= 2 && stems.length <= 4;
-  const styles = (Object.keys(STYLE_LABEL) as VideoStyle[]).filter(
-    (s) => s !== 'stemgrid' || gridable,
-  );
+  const visualizers = VISUALIZER_STYLES.filter((s) => s !== 'stemgrid' || gridable);
   const estimate = ESTIMATE[options.style][options.resolution === '640x360' ? 0 : 1];
+  const hint = STYLE_HINT[options.style];
+
+  const styleButtons = (list: VideoStyle[]) =>
+    list.map((s) => (
+      <button key={s} className={options.style === s ? 'active' : ''} onClick={() => set({ style: s })}>
+        {STYLE_LABEL[s]}
+      </button>
+    ));
 
   const pickCover = async (file: File | undefined) => {
     setCoverError(null);
@@ -87,19 +119,20 @@ export function VideoExportPanel({
   return (
     <div className="card export-options" role="region" aria-label="Video export">
       <div className="export-option-row">
-        <span className="export-option-label">Style</span>
-        <div className="format-toggle video-style-toggle" role="group" aria-label="Video style">
-          {styles.map((s) => (
-            <button
-              key={s}
-              className={options.style === s ? 'active' : ''}
-              onClick={() => set({ style: s })}
-            >
-              {STYLE_LABEL[s]}
-            </button>
-          ))}
+        <span className="export-option-label">Visualizer</span>
+        <div className="format-toggle video-style-toggle" role="group" aria-label="Visualizer style">
+          {styleButtons(visualizers)}
         </div>
       </div>
+
+      <div className="export-option-row">
+        <span className="export-option-label">Sketch</span>
+        <div className="format-toggle video-style-toggle" role="group" aria-label="Sketch style">
+          {styleButtons(SKETCH_STYLES)}
+        </div>
+      </div>
+
+      {hint && <div className="faint export-option-note">{hint}</div>}
 
       <div className="export-option-row">
         <span className="export-option-label">Size</span>
@@ -197,6 +230,9 @@ export function VideoExportPanel({
       <div className="faint export-option-note">
         The soundtrack is your current mix: gains, mutes, loudness, fades, tempo and pitch all
         apply.
+        {hint
+          ? ' The drawing is made from that same mix — its spectrum and its onsets — so muting a stem changes the picture too.'
+          : ''}
       </div>
     </div>
   );
