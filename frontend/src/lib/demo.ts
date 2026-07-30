@@ -2,8 +2,9 @@
  * Demo mode — the hosted build has no backend.
  *
  * Stems is local-first: separation needs Demucs, a real filesystem and minutes of
- * CPU, none of which exist on static hosting. So the deployed build ships one
- * already-separated track under public/demo/ and this module answers the `/api`
+ * CPU, none of which exist on static hosting. So the deployed build ships a small
+ * catalog of already-separated tracks under public/demo/ — one directory per
+ * project plus an index.json describing them — and this module answers the `/api`
  * calls the UI makes, reading those static files instead.
  *
  * It patches `fetch` rather than swapping the `api` object because the transport
@@ -30,6 +31,20 @@ export const IS_DEMO = import.meta.env.VITE_DEMO === '1';
 
 export const DEMO_BASE = `${import.meta.env.BASE_URL ?? '/'}demo`.replace(/\/{2,}/g, '/');
 
+/** One row of public/demo/index.json — where a project lives plus the display
+ *  metadata the home-page showcase renders (genre, blurb, accent, …). */
+export interface DemoCatalogEntry {
+  dir: string;
+  id: string;
+  title: string;
+  genre?: string;
+  bpm?: number;
+  accent?: string;
+  /** 'demucs' = a real separation; 'multitrack' = stems recorded separately. */
+  source?: 'demucs' | 'multitrack';
+  blurb?: string;
+}
+
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -38,7 +53,7 @@ function json(body: unknown, status = 200): Response {
 }
 
 /** The real backend's error envelope, so ErrorPanel renders these normally. */
-function refuse(message: string, nextAction: string): Response {
+function refuse(message: string, nextAction: string, status = 501): Response {
   return json(
     {
       detail: {
@@ -48,19 +63,44 @@ function refuse(message: string, nextAction: string): Response {
         details: null,
       },
     },
-    501,
+    status,
   );
 }
 
 const RUN_LOCALLY = 'Run Stems locally (see the README) to use your own tracks.';
 
-let manifestPromise: Promise<Project> | null = null;
-function loadManifest(): Promise<Project> {
-  manifestPromise ??= fetch(`${DEMO_BASE}/manifest.json`).then((r) => {
-    if (!r.ok) throw new Error(`demo manifest missing (${r.status})`);
-    return r.json() as Promise<Project>;
+let indexPromise: Promise<DemoCatalogEntry[]> | null = null;
+export function loadDemoIndex(): Promise<DemoCatalogEntry[]> {
+  indexPromise ??= fetch(`${DEMO_BASE}/index.json`).then((r) => {
+    if (!r.ok) throw new Error(`demo index missing (${r.status})`);
+    return r.json() as Promise<DemoCatalogEntry[]>;
   });
-  return manifestPromise;
+  return indexPromise;
+}
+
+async function entryFor(projectId: string): Promise<DemoCatalogEntry | null> {
+  const index = await loadDemoIndex();
+  return index.find((e) => e.id === projectId) ?? null;
+}
+
+/** Base URL of one demo project's static assets (audio, waveforms, …). */
+export async function demoAssetBase(projectId: string): Promise<string> {
+  const entry = await entryFor(projectId);
+  if (!entry) throw new Error(`unknown demo project '${projectId}'`);
+  return `${DEMO_BASE}/${entry.dir}`;
+}
+
+const manifestCache = new Map<string, Promise<Project>>();
+export function loadDemoProject(entry: DemoCatalogEntry): Promise<Project> {
+  let cached = manifestCache.get(entry.id);
+  if (!cached) {
+    cached = fetch(`${DEMO_BASE}/${entry.dir}/manifest.json`).then((r) => {
+      if (!r.ok) throw new Error(`demo manifest for '${entry.dir}' missing (${r.status})`);
+      return r.json() as Promise<Project>;
+    });
+    manifestCache.set(entry.id, cached);
+  }
+  return cached;
 }
 
 function toSummary(p: Project): ProjectSummary {
@@ -90,8 +130,14 @@ const HEALTH: Health = {
 
 /** In-browser export via ffmpeg.wasm. The module (and the ~31 MB engine it
  *  downloads) loads only when someone actually exports. */
-async function runBrowserExport(kind: string, body: string | null): Promise<Response> {
-  const manifest = await loadManifest();
+async function runBrowserExport(
+  kind: string,
+  projectId: string,
+  body: string | null,
+): Promise<Response> {
+  const entry = await entryFor(projectId);
+  if (!entry) return refuse('That project is not part of the demo.', RUN_LOCALLY, 404);
+  const manifest = await loadDemoProject(entry);
   const ff = await import('./ffmpegExport');
   const payload = (body ? JSON.parse(body) : {}) as {
     stem?: string;
@@ -127,9 +173,9 @@ async function runBrowserExport(kind: string, body: string | null): Promise<Resp
  *  isn't one we serve, so the caller can fall through to the network. */
 async function route(path: string, method: string, body: string | null): Promise<Response | null> {
   if (method !== 'GET') {
-    const exp = path.match(/^\/api\/projects\/[^/]+\/exports\/(stem|all|mix)$/);
+    const exp = path.match(/^\/api\/projects\/([^/]+)\/exports\/(stem|all|mix)$/);
     if (method === 'POST' && exp) {
-      return runBrowserExport(exp[1], body);
+      return runBrowserExport(exp[2], exp[1], body);
     }
     if (path.endsWith('/import') || path.includes('/separate') || path.includes('/retry')) {
       return refuse('Splitting audio needs the local Stems backend.', RUN_LOCALLY);
@@ -138,28 +184,34 @@ async function route(path: string, method: string, body: string | null): Promise
   }
 
   if (path === '/api/health') return json(HEALTH);
-  if (path === '/api/projects') return json([toSummary(await loadManifest())]);
+  if (path === '/api/projects') {
+    const index = await loadDemoIndex();
+    const projects = await Promise.all(index.map(loadDemoProject));
+    return json(projects.map(toSummary));
+  }
   if (path === '/api/settings') {
     return refuse('Settings are disabled in the demo.', RUN_LOCALLY);
   }
 
   const project = path.match(/^\/api\/projects\/([^/]+)(\/.*)?$/);
   if (project) {
+    const entry = await entryFor(project[1]);
+    if (!entry) return refuse('That project is not part of the demo.', RUN_LOCALLY, 404);
     const rest = project[2] ?? '';
-    const manifest = await loadManifest();
+    const base = `${DEMO_BASE}/${entry.dir}`;
 
-    if (rest === '') return json(manifest);
+    if (rest === '') return json(await loadDemoProject(entry));
 
-    if (rest === '/audio/original') return fetch(`${DEMO_BASE}/original.mp3`);
+    if (rest === '/audio/original') return fetch(`${base}/original.mp3`);
 
     const stem = rest.match(/^\/audio\/stems\/([\w-]+)$/);
-    if (stem) return fetch(`${DEMO_BASE}/stems/${stem[1]}.mp3`);
+    if (stem) return fetch(`${base}/stems/${stem[1]}.mp3`);
 
     const wave = rest.match(/^\/waveforms\/([\w-]+)$/);
-    if (wave) return fetch(`${DEMO_BASE}/waveform/${wave[1]}.json`);
+    if (wave) return fetch(`${base}/waveform/${wave[1]}.json`);
 
     const stats = rest.match(/^\/analysis\/([\w-]+)$/);
-    if (stats) return fetch(`${DEMO_BASE}/analysis/${stats[1]}.json`);
+    if (stats) return fetch(`${base}/analysis/${stats[1]}.json`);
   }
 
   return null;

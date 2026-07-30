@@ -6,17 +6,26 @@
 # and is pointless over the network), the cached waveform peaks, and a manifest
 # the demo API shim serves in place of /api/projects/<id>.
 #
-# Usage: scripts/build_demo.sh <project-id> [bitrate]
+# The demo hosts several projects, each in its own directory:
+#   frontend/public/demo/index.json          catalog (which dirs exist + display metadata)
+#   frontend/public/demo/<slug>/manifest.json, original.mp3, stems/, waveform/, analysis/
+#
+# This script (re)packages ONE project into its <slug> dir and merges it into
+# index.json, preserving any display fields (genre, blurb, …) already there.
+#
+# Usage: scripts/build_demo.sh <project-id> <slug> [bitrate]
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PROJECT_ID="${1:-}"
-BITRATE="${2:-128k}"
+SLUG="${2:-}"
+BITRATE="${3:-128k}"
 SRC="$ROOT/data/projects/$PROJECT_ID"
-OUT="$ROOT/frontend/public/demo"
+DEMO="$ROOT/frontend/public/demo"
+OUT="$DEMO/$SLUG"
 
-if [ -z "$PROJECT_ID" ]; then
-  echo "usage: scripts/build_demo.sh <project-id> [bitrate]" >&2
+if [ -z "$PROJECT_ID" ] || [ -z "$SLUG" ]; then
+  echo "usage: scripts/build_demo.sh <project-id> <slug> [bitrate]" >&2
   echo "" >&2
   echo "Completed projects:" >&2
   for p in "$ROOT"/data/projects/*/project.json; do
@@ -40,7 +49,7 @@ if ! command -v ffmpeg >/dev/null 2>&1; then
   exit 1
 fi
 
-echo "Packaging $PROJECT_ID → frontend/public/demo/ (mp3 $BITRATE)"
+echo "Packaging $PROJECT_ID → frontend/public/demo/$SLUG/ (mp3 $BITRATE)"
 rm -rf "$OUT"
 mkdir -p "$OUT/stems" "$OUT/waveform"
 
@@ -90,6 +99,24 @@ for stem in p.get("stems", []):
     stem["path"] = f"stems/{stem['type']}.mp3"
 json.dump(p, open(dst, "w"), indent=2)
 print(f"  manifest.json  ({p['title']})")
+PY
+
+# Merge into the catalog, keeping any display metadata already present.
+python3 - "$DEMO/index.json" "$SLUG" "$SRC/project.json" <<'PY'
+import json, sys, os
+path, slug, srcjson = sys.argv[1], sys.argv[2], sys.argv[3]
+p = json.load(open(srcjson))
+entries = []
+if os.path.exists(path):
+    entries = json.load(open(path))
+entry = next((e for e in entries if e.get("dir") == slug), None)
+if entry is None:
+    entry = {"dir": slug}
+    entries.append(entry)
+entry["id"] = p["id"]
+entry["title"] = p["title"]
+json.dump(entries, open(path, "w"), indent=2)
+print(f"  index.json     ({len(entries)} project(s) — add genre/blurb by hand)")
 PY
 
 echo

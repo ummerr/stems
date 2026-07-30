@@ -1,0 +1,42 @@
+[
+  {
+    "dir": "too-late",
+    "id": "cb2fd505-2ba7-4d50-91bf-70eeb6e7d79f",
+    "title": "Nope your too late i already died",
+    "genre": "Indie",
+    "bpm": 120,
+    "accent": "#6d8cff",
+    "source": "demucs",
+    "blurb": "A real song, really separated — Demucs pulled these four stems apart on a local machine."
+  },
+  {
+    "dir": "midnight-freeway",
+    "id": "3c210b9e-93f4-5980-bcc0-94ef0008c01b",
+    "title": "Midnight Freeway",
+    "genre": "Synthwave",
+    "bpm": 96,
+    "accent": "#b16dff",
+    "source": "multitrack",
+    "blurb": "Gated snares, supersaw pads and a synth choir. Kill the drums and it turns into a film score."
+  },
+  {
+    "dir": "chrome-tide",
+    "id": "7b58d9f9-6ba8-5af0-a86a-d32e5beb2148",
+    "title": "Chrome Tide",
+    "genre": "Deep house",
+    "bpm": 122,
+    "accent": "#3fb9b0",
+    "source": "multitrack",
+    "blurb": "Four-on-the-floor with sidechained chords and vocal chops. Solo the bass to feel the pump."
+  },
+  {
+    "dir": "paper-lanterns",
+    "id": "158691af-6411-5a47-af43-16d6195c9a75",
+    "title": "Paper Lanterns",
+    "genre": "Lofi",
+    "bpm": 76,
+    "accent": "#e8b45c",
+    "source": "multitrack",
+    "blurb": "Dusty keys, tape wobble and a hummed melody. The vinyl crackle lives in the Other stem."
+  }
+]

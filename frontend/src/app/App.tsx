@@ -1,12 +1,14 @@
 import { useCallback, useState } from 'react';
 import { DemoBanner } from '../components/DemoBanner';
 import { DependencyBanner } from '../components/DependencyBanner';
+import { DemoShowcase } from '../features/demo/DemoShowcase';
 import { NewSplit } from '../features/import/NewSplit';
 import { MixerView } from '../features/mixer/MixerView';
 import { ProjectsView } from '../features/projects/ProjectsView';
 import { SettingsView } from '../features/settings/SettingsView';
 import { useHealth } from '../hooks/useHealth';
 import { useSettings } from '../hooks/useSettings';
+import { IS_DEMO } from '../lib/demo';
 
 type Tab = 'new' | 'projects' | 'settings';
 type Route = { view: Tab } | { view: 'mixer'; projectId: string };
@@ -49,13 +51,18 @@ export function App() {
 
       <main className="main">
         <DemoBanner />
-        {route.view !== 'mixer' && <DependencyBanner health={health} />}
+        {/* In the demo, ready=false by design — the showcase below is the
+            affordance, and "brew install ffmpeg" advice would just be noise. */}
+        {route.view !== 'mixer' && !IS_DEMO && <DependencyBanner health={health} />}
         {route.view === 'new' && (
-          <NewSplit
-            health={health}
-            defaultMode={settings?.defaultSeparationMode}
-            onOpenProject={openProject}
-          />
+          <>
+            {IS_DEMO && <DemoShowcase onOpenProject={openProject} />}
+            <NewSplit
+              health={health}
+              defaultMode={settings?.defaultSeparationMode}
+              onOpenProject={openProject}
+            />
+          </>
         )}
         {route.view === 'projects' && <ProjectsView onOpenProject={openProject} />}
         {route.view === 'settings' && <SettingsView health={health} />}

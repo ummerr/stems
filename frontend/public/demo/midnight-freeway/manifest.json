@@ -1,0 +1,38 @@
+{
+  "id": "3c210b9e-93f4-5980-bcc0-94ef0008c01b",
+  "title": "Midnight Freeway",
+  "sourceFilename": "Midnight Freeway.mp3",
+  "sourcePath": "original.mp3",
+  "createdAt": "2026-07-29T09:00:00Z",
+  "updatedAt": "2026-07-29T09:00:00Z",
+  "status": "complete",
+  "separationMode": "four_stem",
+  "durationSeconds": 93.0,
+  "sampleRate": 44100,
+  "channels": 2,
+  "sizeBytes": 67854802,
+  "format": "mp3",
+  "stems": [
+    {
+      "type": "vocals",
+      "path": "stems/vocals.mp3",
+      "durationSeconds": 93.0
+    },
+    {
+      "type": "drums",
+      "path": "stems/drums.mp3",
+      "durationSeconds": 93.0
+    },
+    {
+      "type": "bass",
+      "path": "stems/bass.mp3",
+      "durationSeconds": 93.0
+    },
+    {
+      "type": "other",
+      "path": "stems/other.mp3",
+      "durationSeconds": 93.0
+    }
+  ],
+  "error": null
+}
