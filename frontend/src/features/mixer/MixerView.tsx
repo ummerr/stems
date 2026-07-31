@@ -20,6 +20,7 @@ import {
 import { Waveform } from './Waveform';
 import { Marquee } from './Marquee';
 import { Panel } from '../../components/Panel';
+import { EqualizerPanel } from './EqualizerPanel';
 import { SpectrumAnalyzer } from './SpectrumAnalyzer';
 import { useAnalysis } from './useAnalysis';
 import { useTransport } from './useTransport';
@@ -40,6 +41,7 @@ const SHORTCUTS: [string, string][] = [
   ['O', 'A/B against the original'],
   ['L', 'Clear the loop'],
   ['R', 'Reset the mix'],
+  ['Tab', 'Focus a waveform, then arrow to seek'],
   ['?', 'Toggle this panel'],
 ];
 
@@ -156,6 +158,15 @@ function Mixer({
   const [showOptions, setShowOptions] = useState(false);
   const [showVideo, setShowVideo] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
+  const [showEq, setShowEq] = useState(false);
+  const [liveMessage, setLiveMessage] = useState('');
+
+  /** Push a message to the mixer's live region. Clears first so that an
+   *  identical repeat ("Playing" twice) is still spoken. */
+  const announce = useCallback((message: string) => {
+    setLiveMessage('');
+    window.setTimeout(() => setLiveMessage(message), 60);
+  }, []);
   // One wasm engine: an audio export and a video render can't run together.
   const exportBusy = ex.busy !== null || vex.busy;
   const progress = t.duration > 0 ? t.position / t.duration : 0;
@@ -181,8 +192,9 @@ function Mixer({
         t.setMuted(s.id, target[s.id] ?? false);
       }
       if (t.audition === 'original') t.setAudition('stems');
+      announce(`${preset.label} mix`);
     },
-    [presets, stemIds, t],
+    [presets, stemIds, t, announce],
   );
 
   const loopFractions = useMemo(
@@ -197,15 +209,24 @@ function Mixer({
   const stop = useCallback(() => {
     if (t.playing) t.toggle();
     t.seek(0);
-  }, [t]);
+    announce('Stopped');
+  }, [t, announce]);
+
+  const togglePlay = useCallback(() => {
+    t.toggle();
+    announce(t.playing ? 'Paused' : 'Playing');
+  }, [t, announce]);
 
   const selectRegion = useCallback(
     (startFrac: number, endFrac: number) => {
       if (t.duration <= 0) return;
-      t.setLoop({ start: startFrac * t.duration, end: endFrac * t.duration });
-      t.seek(startFrac * t.duration);
+      const start = startFrac * t.duration;
+      const end = endFrac * t.duration;
+      t.setLoop({ start, end });
+      t.seek(start);
+      announce(`Looping ${formatDuration(start)} to ${formatDuration(end)}`);
     },
-    [t],
+    [t, announce],
   );
 
   // --- Keyboard ---------------------------------------------------------
@@ -221,7 +242,7 @@ function Mixer({
         case ' ':
           e.preventDefault();
           if (el?.tagName === 'BUTTON') el.blur();
-          t.toggle();
+          togglePlay();
           break;
         case 'ArrowLeft':
           e.preventDefault();
@@ -242,10 +263,12 @@ function Mixer({
         case 'l':
         case 'L':
           t.setLoop(null);
+          announce('Loop cleared');
           break;
         case 'r':
         case 'R':
           t.reset();
+          announce('Mix reset');
           break;
         case '?':
           setShowHelp((v) => !v);
@@ -261,10 +284,16 @@ function Mixer({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [t]);
+  }, [t, announce, togglePlay]);
 
   return (
     <Panel title="Stems — Mixer" onClose={onBack} closeLabel="Close the mixer" className="mixer">
+      {/* Transport, loop and mix changes are otherwise silent to a screen
+          reader — the display is all canvas and colour. */}
+      <div className="sr-only" role="status" aria-live="polite">
+        {liveMessage}
+      </div>
+
       <div className="mixer-head">
         <div className="mixer-head-left">
           <button className="btn" onClick={onBack}>
@@ -417,7 +446,7 @@ function Mixer({
             <button
               className={`wa-btn ${t.playing ? 'wa-btn-on' : ''}`}
               onClick={() => {
-                if (!t.playing) t.toggle();
+                if (!t.playing) togglePlay();
               }}
               disabled={t.loading}
               aria-label="Play"
@@ -429,7 +458,7 @@ function Mixer({
                 stays "Pause" so it never collides with the ▶ button's name. */}
             <button
               className={`wa-btn ${!t.playing && t.position > 0 ? 'wa-btn-on' : ''}`}
-              onClick={t.toggle}
+              onClick={togglePlay}
               disabled={t.loading}
               aria-label="Pause"
               aria-pressed={!t.playing && t.position > 0}
@@ -470,15 +499,36 @@ function Mixer({
             ))}
           </div>
           <button
+            className={`btn eq-btn ${showEq ? 'active' : ''}`}
+            onClick={() => setShowEq((v) => !v)}
+            aria-expanded={showEq}
+            title="Graphic equalizer"
+          >
+            EQ{t.eq.enabled ? ' ●' : ''}
+          </button>
+          <button
             className="btn help-btn"
             onClick={() => setShowHelp((v) => !v)}
             aria-expanded={showHelp}
+            aria-label="Keyboard shortcuts"
             title="Keyboard shortcuts"
           >
             ?
           </button>
         </div>
       </div>
+
+      {showEq && (
+        <EqualizerPanel
+          eq={t.eq}
+          onToggle={t.setEqEnabled}
+          onBand={t.setEqBand}
+          onPreamp={t.setEqPreamp}
+          onCurve={t.setEqCurve}
+          onReset={t.resetEq}
+          announce={announce}
+        />
+      )}
 
       {showHelp && (
         <div className="card shortcuts" role="region" aria-label="Keyboard shortcuts">
@@ -591,7 +641,10 @@ function Mixer({
                 </div>
                 <button
                   className={`btn toggle-btn ${s.muted ? 'active-mute' : ''}`}
-                  onClick={() => t.setMuted(s.id, !s.muted)}
+                  onClick={() => {
+                    t.setMuted(s.id, !s.muted);
+                    announce(`${STEM_LABEL[s.id] ?? s.id} ${s.muted ? 'unmuted' : 'muted'}`);
+                  }}
                   aria-pressed={s.muted}
                   aria-label={`Mute ${s.id}`}
                   title={s.muted ? `Unmute ${STEM_LABEL[s.id] ?? s.id}` : `Silence this stem`}
@@ -600,7 +653,10 @@ function Mixer({
                 </button>
                 <button
                   className={`btn toggle-btn ${s.solo ? 'active-solo' : ''}`}
-                  onClick={() => t.setSolo(s.id, !s.solo)}
+                  onClick={() => {
+                    t.setSolo(s.id, !s.solo);
+                    announce(`${STEM_LABEL[s.id] ?? s.id} solo ${s.solo ? 'off' : 'on'}`);
+                  }}
                   aria-pressed={s.solo}
                   aria-label={`Solo ${s.id}`}
                   title={`Hear this stem on its own (${i + 1})`}

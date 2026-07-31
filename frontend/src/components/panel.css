@@ -65,6 +65,16 @@
 button.wa-wb {
   color: var(--text-dim);
   cursor: pointer;
+  position: relative;
+}
+
+/* Widen the hit area without moving a pixel of the glyph. It still lands
+   under the 24px minimum, which WCAG 2.5.8 permits here because the same
+   action is available full-size on the mixer's own Back button. */
+button.wa-wb::after {
+  content: '';
+  position: absolute;
+  inset: -5px -4px;
 }
 
 button.wa-wb:hover {

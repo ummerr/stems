@@ -409,7 +409,8 @@
   background: var(--wa-face);
   border: none;
   color: var(--text-dim);
-  padding: 6px 8px;
+  padding: 8px 10px;
+  min-height: 26px;
   font-family: var(--pixel);
   -webkit-font-smoothing: none;
   font-size: 8px;
@@ -428,6 +429,117 @@
   padding: 0;
   margin-left: auto;
   flex: none;
+}
+
+/* --- Equalizer ----------------------------------------------------------- */
+/* Hugs its contents rather than stretching: Winamp's equalizer is a separate,
+   narrower window than the main one, and a full-width card leaves the faders
+   stranded in dead space. */
+.eq {
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: 12px;
+  padding: 12px 14px;
+}
+
+.eq-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.eq-power.active {
+  color: var(--lcd);
+  box-shadow: var(--bevel-in);
+}
+
+.eq-curve {
+  /* 76×32 backing store, doubled — same pixelated trick as the analyzer */
+  width: 152px;
+  height: 64px;
+  image-rendering: pixelated;
+  background: var(--lcd-bg);
+  box-shadow: var(--bevel-thin-in);
+  padding: 2px;
+  flex: none;
+}
+
+.eq-preset {
+  min-width: 132px;
+}
+
+.eq-sliders {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.eq-bypassed {
+  opacity: 0.45;
+}
+
+.eq-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  width: 32px;
+}
+
+.eq-divider {
+  width: 1px;
+  height: 96px;
+  margin: 0 8px;
+  background: var(--wa-lo);
+  box-shadow: 1px 0 0 var(--wa-hi);
+  flex: none;
+}
+
+/* Vertical faders by rotation rather than writing-mode: it reuses the
+   horizontal thumb rules verbatim and behaves identically in every browser,
+   where the vertical-range pseudo-elements still differ. */
+.eq-fader {
+  width: 96px;
+  height: 26px;
+  transform: rotate(-90deg);
+}
+
+.eq-slot > .eq-fader {
+  margin: 35px 0; /* (96 − 26) / 2 — reserves the rotated footprint */
+}
+
+.eq-fader::-webkit-slider-runnable-track {
+  height: 10px;
+  background: var(--lcd-bg);
+  box-shadow: var(--bevel-thin-in);
+}
+
+.eq-fader::-moz-range-track {
+  height: 10px;
+  background: var(--lcd-bg);
+  box-shadow: var(--bevel-thin-in);
+}
+
+/* Recentre the thumb on the taller groove: (10 − 16) / 2 */
+.eq-fader::-webkit-slider-thumb {
+  margin-top: -3px;
+}
+
+.eq-label {
+  font-family: var(--pixel);
+  -webkit-font-smoothing: none;
+  font-size: 8px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+}
+
+@media (max-width: 720px) {
+  .eq-sliders {
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
 }
 
 /* --- Shortcut panel ------------------------------------------------------ */
@@ -629,11 +741,13 @@
    Split by role: the volume slider carries Winamp's green→red gradient, the
    posbar is a plain grey groove. Both need the -moz- pseudos spelled out,
    or Firefox falls back to its own slider. */
+/* 26px tall, not 18 — the groove stays 8px and stays centred, but the input
+   box itself now clears the 24px minimum target size. */
 input[type='range'] {
   -webkit-appearance: none;
   appearance: none;
   background: transparent;
-  height: 18px;
+  height: 26px;
   outline: none;
 }
 

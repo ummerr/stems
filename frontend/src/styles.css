@@ -168,7 +168,8 @@ h2 {
   background: var(--wa-face);
   border: none;
   color: var(--text-dim);
-  padding: 6px 12px;
+  padding: 8px 13px;
+  min-height: 26px;
   font-size: 8px;
   text-transform: uppercase;
   box-shadow: var(--bevel-out);
@@ -239,6 +240,20 @@ h2 {
 :focus-visible {
   outline: 2px dotted var(--lcd);
   outline-offset: -4px;
+}
+
+/* Announcements and labels for assistive tech only. Kept in the layout (1px,
+   clipped) rather than display:none, which screen readers skip. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 /* --- Banners ------------------------------------------------------------- */

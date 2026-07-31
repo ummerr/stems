@@ -148,6 +148,24 @@ export function Waveform({
     [drag, onSeek, onSelectRegion],
   );
 
+  // role="slider" is a promise of keyboard operability; without this the
+  // canvas could not even be focused, and the role was a lie to AT.
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLCanvasElement>) => {
+      const step = e.shiftKey ? 0.1 : 0.02;
+      let next: number | null = null;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowUp') next = progress + step;
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') next = progress - step;
+      else if (e.key === 'Home') next = 0;
+      else if (e.key === 'End') next = 1;
+      if (next === null) return;
+      e.preventDefault();
+      e.stopPropagation(); // the mixer's global arrow handler would double-seek
+      onSeek(Math.max(0, Math.min(1, next)));
+    },
+    [progress, onSeek],
+  );
+
   return (
     <canvas
       ref={canvasRef}
@@ -156,9 +174,12 @@ export function Waveform({
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={() => setDrag(null)}
+      onKeyDown={handleKeyDown}
+      tabIndex={0}
       role="slider"
-      aria-label={`${track} waveform — click to seek, drag to loop a section`}
+      aria-label={`${track} waveform — arrow keys to seek, drag to loop a section`}
       aria-valuenow={Math.round(progress * 100)}
+      aria-valuetext={`${Math.round(progress * 100)} percent`}
       aria-valuemin={0}
       aria-valuemax={100}
     />

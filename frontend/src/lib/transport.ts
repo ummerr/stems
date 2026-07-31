@@ -1,3 +1,5 @@
+import { EQ_FREQUENCIES, EQ_Q, FLAT_BANDS, clampDb, dbToGain } from './equalizer';
+
 /**
  * TransportController — the single source of truth for synchronized playback.
  *
@@ -111,6 +113,11 @@ export function buildMixTracks(
 export class TransportController {
   private ctx: AudioContext;
   private master: GainNode;
+  private preamp: GainNode;
+  private eqFilters: BiquadFilterNode[] = [];
+  private eqBands: number[] = [...FLAT_BANDS];
+  private eqPreamp = 0;
+  private eqOn = false;
   private analyser: AnalyserNode;
   private tracks = new Map<string, InternalTrack>();
   private stemOrder: string[] = [];
@@ -134,12 +141,28 @@ export class TransportController {
       (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     this.ctx = new Ctor();
     this.master = this.ctx.createGain();
-    // Tapped for the spectrum analyzer. Sits after the master gain so the
-    // bars show what you actually hear, mutes and solos included.
+    this.preamp = this.ctx.createGain();
     this.analyser = this.ctx.createAnalyser();
     this.analyser.fftSize = ANALYSER_FFT_SIZE;
     this.analyser.smoothingTimeConstant = 0.75;
-    this.master.connect(this.analyser);
+
+    // master → preamp → [10 peaking filters] → analyser → destination.
+    //
+    // The analyser sits at the *end* so the spectrum shows the equalized
+    // signal — pull a band down and you watch those bars drop.
+    let node: AudioNode = this.preamp;
+    for (const hz of EQ_FREQUENCIES) {
+      const f = this.ctx.createBiquadFilter();
+      f.type = 'peaking';
+      f.frequency.value = hz;
+      f.Q.value = EQ_Q;
+      f.gain.value = 0;
+      node.connect(f);
+      node = f;
+      this.eqFilters.push(f);
+    }
+    this.master.connect(this.preamp);
+    node.connect(this.analyser);
     this.analyser.connect(this.ctx.destination);
   }
 
@@ -151,6 +174,56 @@ export class TransportController {
 
   get sampleRate(): number {
     return this.ctx.sampleRate;
+  }
+
+  // --- Equalizer --------------------------------------------------------
+  /** Bypass is done by flattening the filters rather than rewiring them —
+   *  a peaking filter at 0 dB is transparent, and it avoids the click that
+   *  disconnecting mid-playback would cause. */
+  setEqEnabled(on: boolean): void {
+    this.eqOn = on;
+    this.applyEq();
+  }
+
+  setEqBand(index: number, db: number): void {
+    if (index < 0 || index >= this.eqFilters.length) return;
+    this.eqBands[index] = clampDb(db);
+    this.applyEq();
+  }
+
+  setEqPreamp(db: number): void {
+    this.eqPreamp = clampDb(db);
+    this.applyEq();
+  }
+
+  /** Set every band at once, as a preset does. Turns the EQ on, since
+   *  choosing a preset and hearing nothing would be baffling. */
+  setEqCurve(preamp: number, bands: number[]): void {
+    this.eqPreamp = clampDb(preamp);
+    this.eqBands = Array.from({ length: this.eqFilters.length }, (_, i) => clampDb(bands[i] ?? 0));
+    this.eqOn = true;
+    this.applyEq();
+  }
+
+  resetEq(): void {
+    this.eqPreamp = 0;
+    this.eqBands = [...FLAT_BANDS];
+    this.applyEq();
+  }
+
+  getEqState(): { enabled: boolean; preamp: number; bands: number[] } {
+    return { enabled: this.eqOn, preamp: this.eqPreamp, bands: [...this.eqBands] };
+  }
+
+  private applyEq(): void {
+    const now = this.ctx.currentTime;
+    const on = this.eqOn;
+    this.preamp.gain.cancelScheduledValues(now);
+    this.preamp.gain.setTargetAtTime(on ? dbToGain(this.eqPreamp) : 1, now, RAMP);
+    this.eqFilters.forEach((f, i) => {
+      f.gain.cancelScheduledValues(now);
+      f.gain.setTargetAtTime(on ? this.eqBands[i] : 0, now, RAMP);
+    });
   }
 
   // --- Loading ----------------------------------------------------------

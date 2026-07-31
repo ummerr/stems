@@ -6,7 +6,16 @@ import {
   type LoopRegion,
   type TrackState,
 } from '../../lib/transport';
+import { FLAT_BANDS } from '../../lib/equalizer';
 import type { Project } from '../../types';
+
+export interface EqState {
+  enabled: boolean;
+  preamp: number;
+  bands: number[];
+}
+
+const EQ_OFF: EqState = { enabled: false, preamp: 0, bands: FLAT_BANDS };
 
 export interface TransportApi {
   loading: boolean;
@@ -29,6 +38,12 @@ export interface TransportApi {
   setRate: (rate: number) => void;
   setLoop: (region: LoopRegion | null) => void;
   reset: () => void;
+  eq: EqState;
+  setEqEnabled: (on: boolean) => void;
+  setEqBand: (index: number, db: number) => void;
+  setEqPreamp: (db: number) => void;
+  setEqCurve: (preamp: number, bands: number[]) => void;
+  resetEq: () => void;
   /** Master-bus analyser for the spectrum display. A getter, not a value —
    *  the controller is built inside the load effect, so a value captured at
    *  render time would be null on the first paint. */
@@ -51,6 +66,7 @@ export function useTransport(project: Project): TransportApi {
   const [audition, setAuditionState] = useState<Audition>('stems');
   const [rate, setRateState] = useState(1);
   const [loop, setLoopState] = useState<LoopRegion | null>(null);
+  const [eq, setEqState] = useState<EqState>(EQ_OFF);
 
   const sync = useCallback(() => {
     const c = ctrlRef.current;
@@ -60,6 +76,7 @@ export function useTransport(project: Project): TransportApi {
     setAuditionState(c.getAudition());
     setRateState(c.rate);
     setLoopState(c.loop);
+    setEqState(c.getEqState());
   }, []);
 
   useEffect(() => {
@@ -152,6 +169,38 @@ export function useTransport(project: Project): TransportApi {
     ctrlRef.current?.reset();
     sync();
   }, [sync]);
+  const setEqEnabled = useCallback(
+    (on: boolean) => {
+      ctrlRef.current?.setEqEnabled(on);
+      sync();
+    },
+    [sync],
+  );
+  const setEqBand = useCallback(
+    (index: number, db: number) => {
+      ctrlRef.current?.setEqBand(index, db);
+      sync();
+    },
+    [sync],
+  );
+  const setEqPreamp = useCallback(
+    (db: number) => {
+      ctrlRef.current?.setEqPreamp(db);
+      sync();
+    },
+    [sync],
+  );
+  const setEqCurve = useCallback(
+    (preamp: number, bands: number[]) => {
+      ctrlRef.current?.setEqCurve(preamp, bands);
+      sync();
+    },
+    [sync],
+  );
+  const resetEq = useCallback(() => {
+    ctrlRef.current?.resetEq();
+    sync();
+  }, [sync]);
   const getAnalyser = useCallback(() => ctrlRef.current?.getAnalyser() ?? null, []);
   const getSampleRate = useCallback(() => ctrlRef.current?.sampleRate ?? 48000, []);
 
@@ -176,6 +225,12 @@ export function useTransport(project: Project): TransportApi {
     setRate,
     setLoop,
     reset,
+    eq,
+    setEqEnabled,
+    setEqBand,
+    setEqPreamp,
+    setEqCurve,
+    resetEq,
     getAnalyser,
     getSampleRate,
   };
