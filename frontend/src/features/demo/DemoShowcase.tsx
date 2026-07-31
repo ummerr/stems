@@ -5,6 +5,7 @@ import {
   loadDemoIndex,
   loadDemoProject,
 } from '../../lib/demo';
+import { Panel } from '../../components/Panel';
 import { formatDuration } from '../../lib/format';
 import { STEM_COLOR, STEM_LABEL } from '../../lib/stemMeta';
 import type { Project } from '../../types';
@@ -71,7 +72,7 @@ export function DemoShowcase({ onOpenProject }: { onOpenProject: (id: string) =>
   if (error) return null; // the rest of the page still works without the shelf
 
   return (
-    <section className="showcase">
+    <Panel title="Stems — Demo Tracks" className="showcase">
       <div className="showcase-head">
         <div>
           <h1>Pick a track, pull it apart</h1>
@@ -102,7 +103,6 @@ export function DemoShowcase({ onOpenProject }: { onOpenProject: (id: string) =>
                         y={(44 - h) / 2}
                         width={2}
                         height={h}
-                        rx={1}
                         fill="var(--card-accent)"
                       />
                     );
@@ -128,6 +128,7 @@ export function DemoShowcase({ onOpenProject }: { onOpenProject: (id: string) =>
             </div>
 
             {entry.blurb && <div className="dc-blurb faint">{entry.blurb}</div>}
+            {entry.credit && <div className="dc-credit">{entry.credit}</div>}
 
             <div className="dc-stems">
               {project.stems.map((s) => (
@@ -142,6 +143,6 @@ export function DemoShowcase({ onOpenProject }: { onOpenProject: (id: string) =>
         {items === null &&
           Array.from({ length: 4 }, (_, i) => <div key={i} className="demo-card dc-loading" />)}
       </div>
-    </section>
+    </Panel>
   );
 }

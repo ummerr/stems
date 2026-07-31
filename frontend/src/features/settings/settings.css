@@ -8,11 +8,13 @@
   align-items: flex-start;
   gap: 16px;
   padding: 14px 0;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--wa-lo);
+  box-shadow: 0 1px 0 var(--wa-hi); /* the Win95 engraved divider */
 }
 
 .settings-row:last-child {
   border-bottom: none;
+  box-shadow: none;
 }
 
 .settings-row-label {
@@ -31,42 +33,47 @@
   align-items: center;
 }
 
+/* A latching pair: the selected side stays pressed in. */
 .seg {
   display: inline-flex;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
-  overflow: hidden;
+  gap: 1px;
+  padding: 2px;
+  box-shadow: var(--bevel-in);
 }
 
 .seg button {
-  background: var(--bg-elev);
+  background: var(--wa-face);
   border: none;
   color: var(--text-dim);
-  padding: 7px 14px;
-  font-weight: 600;
-  font-size: 13px;
+  padding: 7px 13px;
+  font-family: var(--pixel);
+  -webkit-font-smoothing: none;
+  font-size: 8px;
+  text-transform: uppercase;
+  box-shadow: var(--bevel-thin-out);
 }
 
 .seg button.active {
-  background: var(--accent);
-  color: #0b0d12;
+  background: var(--lcd-bg);
+  color: var(--lcd);
+  box-shadow: var(--bevel-thin-in);
 }
 
 .num-input {
   width: 60px;
-  background: var(--bg);
-  border: 1px solid var(--border-strong);
-  color: var(--text);
-  border-radius: var(--radius);
+  background: var(--lcd-bg);
+  border: none;
+  box-shadow: var(--bevel-thin-in);
+  color: var(--lcd);
   padding: 6px 10px;
-  font-family: inherit;
+  font-family: var(--mono);
 }
 
 .path {
   font-family: var(--mono);
-  background: var(--bg);
+  background: var(--lcd-bg);
+  color: var(--lcd);
   padding: 3px 8px;
-  border-radius: 4px;
   font-size: 12px;
   word-break: break-all;
 }
@@ -89,11 +96,13 @@
   align-items: center;
   gap: 12px;
   padding: 10px 0;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--wa-lo);
+  box-shadow: 0 1px 0 var(--wa-hi);
 }
 
 .dep-row:last-child {
   border-bottom: none;
+  box-shadow: none;
 }
 
 .dep-ok {

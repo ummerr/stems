@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { ApiError, api } from '../../lib/api';
 import { ErrorPanel } from '../../components/ErrorPanel';
+import { Panel } from '../../components/Panel';
 import { formatBytes, formatDuration } from '../../lib/format';
 import type { ApiErrorDetail, Health, Project, SeparationMode } from '../../types';
 import './import.css';
@@ -59,7 +60,7 @@ export function ImportView({ health, defaultMode = 'four_stem', onStart }: Props
   }, [project]);
 
   return (
-    <div>
+    <Panel title="Stems — New Split">
       <h1>New Split</h1>
       <p className="page-sub">Drop a song, choose how to split it, and start.</p>
 
@@ -166,7 +167,7 @@ export function ImportView({ health, defaultMode = 'four_stem', onStart }: Props
           </div>
         </div>
       )}
-    </div>
+    </Panel>
   );
 }
 

@@ -18,6 +18,9 @@ import {
   type VideoExportOptions,
 } from '../../types';
 import { Waveform } from './Waveform';
+import { Marquee } from './Marquee';
+import { Panel } from '../../components/Panel';
+import { SpectrumAnalyzer } from './SpectrumAnalyzer';
 import { useAnalysis } from './useAnalysis';
 import { useTransport } from './useTransport';
 import { applicablePresets, matchPreset, resolvePreset } from './presets';
@@ -108,7 +111,31 @@ function TrackStats({ analysis }: { analysis?: TrackAnalysis }) {
     parts.push(`TP ${analysis.loudness.truePeakDb.toFixed(1)} dB`);
   }
   if (parts.length === 0) return null;
-  return <div className="mono track-stats">{parts.join(' · ')}</div>;
+  return <div className="track-stats">{parts.join(' · ')}</div>;
+}
+
+/** Winamp's kbps / kHz / stereo cells. Real numbers off the source file —
+ *  the bitrate is its average, which is why it can read oddly high for WAV. */
+function SourceCells({ project }: { project: Project }) {
+  const kbps =
+    project.sizeBytes && project.durationSeconds
+      ? Math.round((project.sizeBytes * 8) / project.durationSeconds / 1000)
+      : null;
+  const khz = project.sampleRate ? Math.round(project.sampleRate / 1000) : null;
+  const stereo = (project.channels ?? 0) >= 2;
+  return (
+    <div className="wa-info">
+      <div className="wa-mode">
+        <span className="wa-cell">{kbps ?? '---'} kbps</span>
+        <span className="wa-cell">{khz ?? '--'} kHz</span>
+      </div>
+      {/* Both labels always show; the inactive one is unlit, as on the real thing. */}
+      <div className="wa-mode">
+        <span className={`wa-cell ${stereo ? '' : 'wa-cell-off'}`}>Stereo</span>
+        <span className={`wa-cell ${stereo ? 'wa-cell-off' : ''}`}>Mono</span>
+      </div>
+    </div>
+  );
 }
 
 function Mixer({
@@ -165,6 +192,12 @@ function Mixer({
         : null,
     [t.loop, t.duration],
   );
+
+  /** Winamp's ■. TransportApi has no bare pause, and toggling is enough. */
+  const stop = useCallback(() => {
+    if (t.playing) t.toggle();
+    t.seek(0);
+  }, [t]);
 
   const selectRegion = useCallback(
     (startFrac: number, endFrac: number) => {
@@ -231,11 +264,11 @@ function Mixer({
   }, [t]);
 
   return (
-    <div className="mixer">
+    <Panel title="Stems — Mixer" onClose={onBack} closeLabel="Close the mixer" className="mixer">
       <div className="mixer-head">
         <div className="mixer-head-left">
           <button className="btn" onClick={onBack}>
-            ← Back
+            ◀ Back
           </button>
           <div>
             <h1 style={{ margin: 0 }}>{project.title}</h1>
@@ -263,7 +296,9 @@ function Mixer({
             aria-label="Export options"
             title="Quality, loudness normalization, fades"
           >
-            ⚙
+            {/* ⚙ collapses to a dot at bitmap sizes — a word reads better, and
+                a three-letter button is period-correct anyway. */}
+            OPT
           </button>
           {IS_DEMO && (
             <button
@@ -332,51 +367,117 @@ function Mixer({
         />
       )}
 
-      <div className="transport card">
-        <button
-          className="btn btn-primary play-btn"
-          onClick={t.toggle}
-          disabled={t.loading}
-          aria-label={t.playing ? 'Pause' : 'Play'}
-          title={t.playing ? 'Pause (Space)' : 'Play (Space)'}
-        >
-          {t.playing ? '❚❚' : '▶'}
-        </button>
-        <span className="mono time">
-          {formatDuration(t.position)} / {formatDuration(t.duration)}
-        </span>
-        <input
-          className="timeline"
-          type="range"
-          min={0}
-          max={t.duration || 0}
-          step={0.01}
-          value={t.position}
-          disabled={t.loading}
-          onChange={(e) => t.seek(parseFloat(e.target.value))}
-          aria-label="Seek"
-        />
-        <div className="speed-group" role="group" aria-label="Playback speed">
-          {SPEEDS.map((s) => (
-            <button
-              key={s}
-              className={t.rate === s ? 'active' : ''}
-              onClick={() => t.setRate(s)}
+      <div className="wa-main">
+        <div className="wa-display">
+          <div className="wa-display-row">
+            <SpectrumAnalyzer
+              getAnalyser={t.getAnalyser}
+              getSampleRate={t.getSampleRate}
+              playing={t.playing}
+              ready={!t.loading}
+            />
+            <span className={`wa-time ${t.playing ? '' : 'paused'}`}>
+              {formatDuration(t.position)}
+            </span>
+            <SourceCells project={project} />
+          </div>
+
+          <Marquee
+            text={`1. ${project.title} (${formatDuration(t.duration)})`}
+            playing={t.playing}
+          />
+
+          <div className="wa-posbar">
+            <span className="wa-total">{formatDuration(t.duration)}</span>
+            <input
+              className="timeline"
+              type="range"
+              min={0}
+              max={t.duration || 0}
+              step={0.01}
+              value={t.position}
               disabled={t.loading}
-              title={`Play at ${s}× speed`}
-            >
-              {s}×
-            </button>
-          ))}
+              onChange={(e) => t.seek(parseFloat(e.target.value))}
+              aria-label="Seek"
+            />
+          </div>
         </div>
-        <button
-          className="btn help-btn"
-          onClick={() => setShowHelp((v) => !v)}
-          aria-expanded={showHelp}
-          title="Keyboard shortcuts"
-        >
-          ?
-        </button>
+
+        <div className="wa-controls">
+          <div className="wa-buttons" role="group" aria-label="Transport">
+            <button
+              className="wa-btn"
+              onClick={() => t.nudge(-5)}
+              disabled={t.loading}
+              aria-label="Back 5 seconds"
+              title="Back 5 seconds (←)"
+            >
+              ◀◀
+            </button>
+            <button
+              className={`wa-btn ${t.playing ? 'wa-btn-on' : ''}`}
+              onClick={() => {
+                if (!t.playing) t.toggle();
+              }}
+              disabled={t.loading}
+              aria-label="Play"
+              title="Play (Space)"
+            >
+              ▶
+            </button>
+            {/* Pause, and resume from pause — as on the real thing. The label
+                stays "Pause" so it never collides with the ▶ button's name. */}
+            <button
+              className={`wa-btn ${!t.playing && t.position > 0 ? 'wa-btn-on' : ''}`}
+              onClick={t.toggle}
+              disabled={t.loading}
+              aria-label="Pause"
+              aria-pressed={!t.playing && t.position > 0}
+              title={t.playing ? 'Pause (Space)' : 'Resume (Space)'}
+            >
+              ❚❚
+            </button>
+            <button
+              className="wa-btn"
+              onClick={stop}
+              disabled={t.loading}
+              aria-label="Stop"
+              title="Stop and rewind to the start"
+            >
+              ■
+            </button>
+            <button
+              className="wa-btn"
+              onClick={() => t.nudge(5)}
+              disabled={t.loading}
+              aria-label="Forward 5 seconds"
+              title="Forward 5 seconds (→)"
+            >
+              ▶▶
+            </button>
+          </div>
+          <div className="speed-group" role="group" aria-label="Playback speed">
+            {SPEEDS.map((s) => (
+              <button
+                key={s}
+                className={t.rate === s ? 'active' : ''}
+                onClick={() => t.setRate(s)}
+                disabled={t.loading}
+                title={`Play at ${s}× speed`}
+              >
+                {s}×
+              </button>
+            ))}
+          </div>
+          <button
+            className="btn help-btn"
+            onClick={() => setShowHelp((v) => !v)}
+            aria-expanded={showHelp}
+            title="Keyboard shortcuts"
+          >
+            ?
+          </button>
+        </div>
       </div>
 
       {showHelp && (
@@ -531,6 +632,6 @@ function Mixer({
             : `Drag across any waveform to loop a section (min ${MIN_LOOP}s). Press ? for shortcuts.`}
         </span>
       </div>
-    </div>
+    </Panel>
   );
 }

@@ -1,21 +1,67 @@
-/* Stems — focused dark music utility. High contrast, subtle borders,
-   no gradients, no skeuomorphism. */
+/* Stems — Winamp 2.x skin. Beveled grey chrome, LCD-green readouts,
+   bitmap type. Every corner is square on purpose. */
+
+@font-face {
+  font-family: 'Silkscreen';
+  src: url('./assets/Silkscreen-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-display: block;
+}
+
+@font-face {
+  font-family: 'Silkscreen';
+  src: url('./assets/Silkscreen-Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-display: block;
+}
 
 :root {
-  --bg: #0e0f13;
-  --bg-elev: #16181f;
-  --bg-elev-2: #1d2029;
-  --border: #2a2e3a;
-  --border-strong: #3a4050;
-  --text: #e8eaf0;
-  --text-dim: #9aa0b0;
-  --text-faint: #6b7080;
-  --accent: #6d8cff;
-  --accent-dim: #3a4a80;
-  --danger: #ff6b6b;
-  --warn: #ffc15c;
-  --ok: #5fd08a;
-  --radius: 8px;
+  /* --- Winamp base skin ------------------------------------------------ */
+  --wa-face: #3f3f47; /* panel face */
+  --wa-face-2: #33333a; /* recessed / inset */
+  --wa-hi: #6f6f7c; /* inner bevel highlight */
+  --wa-hi-2: #9a9aa8; /* outer bevel highlight */
+  --wa-lo: #17171c; /* inner bevel shadow */
+  --wa-lo-2: #000000; /* outer bevel shadow */
+  --wa-title: #2b2b33;
+  --wa-title-stripe: #4a4a56;
+  --wa-select: #0000c6; /* playlist selection blue */
+  --wa-desktop: #1a1a20;
+
+  /* --- LCD ramp -------------------------------------------------------- */
+  --lcd-bg: #000000;
+  --lcd: #18e018;
+  --lcd-dim: #0a7a0a;
+  --lcd-amber: #e0c018;
+  --lcd-red: #e03018;
+
+  /* Win95 two-tone 3D borders, as inset shadows so nothing reflows. */
+  --bevel-out: inset 1px 1px 0 var(--wa-hi-2), inset -1px -1px 0 var(--wa-lo-2),
+    inset 2px 2px 0 var(--wa-hi), inset -2px -2px 0 var(--wa-lo);
+  --bevel-in: inset 1px 1px 0 var(--wa-lo-2), inset -1px -1px 0 var(--wa-hi-2),
+    inset 2px 2px 0 var(--wa-lo), inset -2px -2px 0 var(--wa-hi);
+  --bevel-thin-out: inset 1px 1px 0 var(--wa-hi), inset -1px -1px 0 var(--wa-lo);
+  --bevel-thin-in: inset 1px 1px 0 var(--wa-lo), inset -1px -1px 0 var(--wa-hi);
+
+  /* --- Mapped onto the original token names, so every feature stylesheet
+         re-skins itself without being renamed. ---------------------------- */
+  --bg: var(--wa-desktop);
+  --bg-elev: var(--wa-face);
+  --bg-elev-2: var(--wa-face-2);
+  --border: var(--wa-lo);
+  --border-strong: var(--wa-hi);
+  --text: #d6d6dc;
+  --text-dim: #9a9aa6;
+  --text-faint: #70707c;
+  --accent: var(--lcd);
+  --accent-dim: #0d5c0d;
+  --danger: var(--lcd-red);
+  --warn: var(--lcd-amber);
+  --ok: var(--lcd);
+  --on-accent: #001400;
+  --radius: 0;
+
+  --pixel: 'Silkscreen', ui-monospace, monospace;
   --mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace;
   --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
@@ -32,10 +78,16 @@ body,
 }
 
 body {
-  background: var(--bg);
+  background: var(--wa-desktop);
+  /* faint 2px dither, so the windows read as floating on a desktop */
+  background-image: repeating-linear-gradient(
+    45deg,
+    rgba(255, 255, 255, 0.012) 0 1px,
+    transparent 1px 3px
+  );
   color: var(--text);
   font-family: var(--sans);
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
@@ -46,146 +98,213 @@ button {
   cursor: pointer;
 }
 
-/* --- Layout --- */
+/* Bitmap type must land on whole pixels or it turns to mush. Sizes are
+   always 8px or 16px — the glyph grid — and never antialiased. */
+.pixel,
+.brand,
+.nav button,
+.btn,
+kbd,
+h1,
+h2 {
+  font-family: var(--pixel);
+  -webkit-font-smoothing: none;
+  -moz-osx-font-smoothing: grayscale;
+  letter-spacing: 0.04em;
+}
+
+/* --- Bevel utilities ----------------------------------------------------- */
+.bevel-out {
+  box-shadow: var(--bevel-out);
+}
+
+.bevel-in {
+  box-shadow: var(--bevel-in);
+}
+
+/* --- Layout -------------------------------------------------------------- */
 .app {
   display: flex;
   flex-direction: column;
   min-height: 100%;
 }
 
+/* The app titlebar — Winamp's striped bar, with the nav sunk into it. */
 .topbar {
   display: flex;
   align-items: center;
-  gap: 24px;
-  padding: 0 24px;
-  height: 56px;
-  border-bottom: 1px solid var(--border);
-  background: var(--bg-elev);
+  gap: 18px;
+  padding: 0 8px;
+  height: 44px;
+  background: var(--wa-title);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    var(--wa-title-stripe) 0 1px,
+    transparent 1px 2px
+  );
+  box-shadow: var(--bevel-out);
+  position: relative;
 }
 
 .brand {
-  font-weight: 700;
-  letter-spacing: 0.5px;
   font-size: 16px;
+  font-weight: 700;
+  color: var(--text);
+  padding: 3px 8px;
+  background: var(--wa-title);
+  text-transform: uppercase;
 }
 
 .brand .dot {
-  color: var(--accent);
+  color: var(--lcd);
 }
 
 .nav {
   display: flex;
-  gap: 4px;
+  gap: 3px;
 }
 
 .nav button {
-  background: transparent;
+  background: var(--wa-face);
   border: none;
   color: var(--text-dim);
-  padding: 8px 14px;
-  border-radius: var(--radius);
-  font-weight: 500;
+  padding: 6px 12px;
+  font-size: 8px;
+  text-transform: uppercase;
+  box-shadow: var(--bevel-out);
 }
 
 .nav button:hover {
   color: var(--text);
-  background: var(--bg-elev-2);
 }
 
 .nav button.active {
-  color: var(--text);
-  background: var(--bg-elev-2);
+  color: var(--lcd);
+  background: var(--wa-face-2);
+  box-shadow: var(--bevel-in);
 }
 
 .main {
   flex: 1;
-  padding: 24px;
+  padding: 16px;
   max-width: 1100px;
   width: 100%;
   margin: 0 auto;
 }
 
-/* --- Buttons --- */
+/* --- Buttons ------------------------------------------------------------- */
 .btn {
-  background: var(--bg-elev-2);
-  border: 1px solid var(--border-strong);
+  background: var(--wa-face);
+  border: none;
   color: var(--text);
-  padding: 8px 16px;
-  border-radius: var(--radius);
-  font-weight: 500;
+  padding: 7px 14px;
+  font-size: 8px;
+  text-transform: uppercase;
+  box-shadow: var(--bevel-out);
 }
 
 .btn:hover:not(:disabled) {
-  border-color: var(--accent-dim);
+  color: #fff;
+}
+
+.btn:active:not(:disabled) {
+  box-shadow: var(--bevel-in);
+  padding: 8px 13px 6px 15px; /* the classic 1px content nudge on press */
 }
 
 .btn:disabled {
-  opacity: 0.5;
+  color: var(--text-faint);
   cursor: not-allowed;
 }
 
 .btn-primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #0b0d12;
-  font-weight: 600;
+  background: var(--wa-face);
+  color: var(--lcd);
+  font-weight: 700;
 }
 
 .btn-primary:hover:not(:disabled) {
-  filter: brightness(1.1);
+  color: #7cff7c;
 }
 
 .btn-danger {
   color: var(--danger);
-  border-color: var(--border-strong);
 }
 
 .btn-danger:hover:not(:disabled) {
-  border-color: var(--danger);
+  color: #ff7a5c;
 }
 
-/* --- Banners --- */
+/* Bevels swallow the default focus ring, so make it loud. */
+:focus-visible {
+  outline: 2px dotted var(--lcd);
+  outline-offset: -4px;
+}
+
+/* --- Banners ------------------------------------------------------------- */
 .banner {
   display: flex;
   align-items: flex-start;
   gap: 12px;
-  padding: 12px 16px;
-  border-radius: var(--radius);
-  margin-bottom: 20px;
-  border: 1px solid var(--border);
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  background: var(--wa-face);
+  box-shadow: var(--bevel-out);
 }
 
 .banner-warn {
-  background: rgba(255, 193, 92, 0.08);
-  border-color: rgba(255, 193, 92, 0.3);
+  background: var(--wa-face);
+  border-left: 4px solid var(--warn);
 }
 
 .banner-error {
-  background: rgba(255, 107, 107, 0.08);
-  border-color: rgba(255, 107, 107, 0.3);
+  background: var(--wa-face);
+  border-left: 4px solid var(--danger);
 }
 
 .banner-title {
-  font-weight: 600;
-  margin-bottom: 2px;
+  font-family: var(--pixel);
+  -webkit-font-smoothing: none;
+  font-size: 8px;
+  text-transform: uppercase;
+  margin-bottom: 4px;
 }
 
 .banner code {
   font-family: var(--mono);
-  background: var(--bg);
-  padding: 1px 6px;
-  border-radius: 4px;
-  font-size: 12px;
+  background: var(--lcd-bg);
+  color: var(--lcd);
+  padding: 1px 5px;
+  font-size: 11px;
 }
 
-/* --- Cards --- */
+/* --- Cards --------------------------------------------------------------- */
 .card {
-  background: var(--bg-elev);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 20px;
+  background: var(--wa-face);
+  border: none;
+  box-shadow: var(--bevel-out);
+  padding: 14px;
 }
 
+/* --- LCD readouts -------------------------------------------------------- */
+/* A sunken black well with green bitmap type — the Winamp display. */
+.lcd {
+  background: var(--lcd-bg);
+  color: var(--lcd);
+  font-family: var(--pixel);
+  -webkit-font-smoothing: none;
+  font-size: 8px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  box-shadow: var(--bevel-thin-in);
+  padding: 3px 6px;
+}
+
+.lcd-dim {
+  color: var(--lcd-dim);
+}
+
+/* --- Text ---------------------------------------------------------------- */
 .muted {
   color: var(--text-dim);
 }
@@ -194,17 +313,31 @@ button {
   color: var(--text-faint);
 }
 
+/* Lives here rather than in processing.css — the mixer, loop bar and track
+   stats all rely on it. */
+.mono {
+  font-family: var(--mono);
+}
+
 h1 {
-  font-size: 22px;
+  font-size: 16px;
   margin: 0 0 4px;
+  text-transform: uppercase;
 }
 
 h2 {
-  font-size: 16px;
-  margin: 0 0 12px;
+  font-size: 8px;
+  margin: 0 0 10px;
+  text-transform: uppercase;
+  color: var(--text-dim);
 }
 
 .page-sub {
   color: var(--text-dim);
-  margin: 0 0 24px;
+  margin: 0 0 18px;
+}
+
+kbd {
+  font-size: 8px;
+  text-transform: uppercase;
 }

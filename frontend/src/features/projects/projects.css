@@ -2,19 +2,34 @@
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
+  margin-bottom: 12px;
 }
 
+/* The list reads as a Winamp playlist: one sunken black well, zebra-striped
+   rows, blue selection on hover. */
 .project-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  background: var(--lcd-bg);
+  box-shadow: var(--bevel-in);
+  padding: 3px;
 }
 
 .project-row {
   display: flex;
   align-items: center;
   gap: 16px;
-  padding: 14px 16px;
+  padding: 9px 10px;
+  background: transparent;
+  box-shadow: none;
+}
+
+.project-row:nth-child(even) {
+  background: #0b0b0e;
+}
+
+.project-row:hover {
+  background: var(--wa-select);
 }
 
 .pr-main {
@@ -23,47 +38,64 @@
 }
 
 .pr-title {
-  font-weight: 600;
+  font-family: var(--pixel);
+  -webkit-font-smoothing: none;
+  font-size: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--lcd);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-row:hover .pr-title {
+  color: #fff;
 }
 
 .pr-meta {
   display: flex;
   align-items: center;
   gap: 14px;
-  font-size: 13px;
+  margin-top: 4px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--lcd-dim);
   flex-wrap: wrap;
+}
+
+.project-row:hover .pr-meta {
+  color: #b6b6ff;
 }
 
 .pr-actions {
   display: flex;
-  gap: 8px;
+  gap: 6px;
 }
 
 .status {
-  font-size: 12px;
-  font-weight: 600;
-  padding: 2px 8px;
-  border-radius: 999px;
-  border: 1px solid var(--border-strong);
+  font-family: var(--pixel);
+  -webkit-font-smoothing: none;
+  font-size: 8px;
+  text-transform: uppercase;
+  padding: 3px 7px;
+  border: 1px solid currentColor;
 }
 
 .status-complete {
   color: var(--ok);
-  border-color: rgba(95, 208, 138, 0.4);
 }
 
 .status-failed,
 .status-interrupted {
   color: var(--danger);
-  border-color: rgba(255, 107, 107, 0.4);
 }
 
 .status-running,
 .status-queued {
-  color: var(--accent);
-  border-color: var(--accent-dim);
+  color: var(--warn);
 }
 
 .status-cancelled {
-  color: var(--text-dim);
+  color: var(--text-faint);
 }

@@ -29,6 +29,12 @@ export interface TransportApi {
   setRate: (rate: number) => void;
   setLoop: (region: LoopRegion | null) => void;
   reset: () => void;
+  /** Master-bus analyser for the spectrum display. A getter, not a value —
+   *  the controller is built inside the load effect, so a value captured at
+   *  render time would be null on the first paint. */
+  getAnalyser: () => AnalyserNode | null;
+  /** AudioContext rate, needed to map FFT bins onto frequency bands. */
+  getSampleRate: () => number;
 }
 
 /** Loads a project's stems + original into a TransportController and exposes
@@ -146,6 +152,8 @@ export function useTransport(project: Project): TransportApi {
     ctrlRef.current?.reset();
     sync();
   }, [sync]);
+  const getAnalyser = useCallback(() => ctrlRef.current?.getAnalyser() ?? null, []);
+  const getSampleRate = useCallback(() => ctrlRef.current?.sampleRate ?? 48000, []);
 
   return {
     loading,
@@ -168,5 +176,7 @@ export function useTransport(project: Project): TransportApi {
     setRate,
     setLoop,
     reset,
+    getAnalyser,
+    getSampleRate,
   };
 }

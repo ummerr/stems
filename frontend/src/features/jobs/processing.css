@@ -15,11 +15,15 @@
   align-items: center;
   gap: 10px;
   color: var(--text-dim);
+  font-family: var(--pixel);
+  -webkit-font-smoothing: none;
+  font-size: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
 }
 
 .stage-active {
-  color: var(--text);
-  font-weight: 600;
+  color: var(--lcd);
 }
 
 .stage-done {
@@ -31,13 +35,13 @@
   text-align: center;
 }
 
+/* Stepped, not smooth — eight discrete frames, like a 1998 busy indicator. */
 .stage-spinner {
   width: 10px;
   height: 10px;
   border: 2px solid var(--accent);
   border-top-color: transparent;
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
+  animation: spin 0.8s steps(8) infinite;
 }
 
 @keyframes spin {
@@ -51,26 +55,25 @@
   align-items: center;
   gap: 10px;
   padding: 12px 0;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--wa-lo);
 }
 
-.mono {
-  font-family: var(--mono);
-  font-weight: 600;
-}
+/* .mono now lives in styles.css — the mixer relies on it too, and defining it
+   here only worked because everything ends up in one bundled sheet. */
 
 .activity-log {
-  margin-top: 16px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 12px;
+  margin-top: 14px;
+  background: var(--lcd-bg);
+  box-shadow: var(--bevel-in);
+  padding: 10px;
   max-height: 200px;
   overflow-y: auto;
-  font-size: 13px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--lcd);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
 }
 
 .log-line {
@@ -79,9 +82,8 @@
 }
 
 .log-stage {
-  color: var(--accent);
+  color: var(--lcd-dim);
   min-width: 150px;
-  font-weight: 500;
 }
 
 .proc-actions {

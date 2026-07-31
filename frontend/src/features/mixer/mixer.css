@@ -1,75 +1,78 @@
+/* --- Mixer head --------------------------------------------------------- */
 .mixer-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 16px;
+  gap: 12px;
+  margin-bottom: 12px;
 }
 
 .mixer-head-left {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 14px;
 }
 
 .export-controls {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
 }
 
 .format-toggle {
   display: inline-flex;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
-  overflow: hidden;
+  box-shadow: var(--bevel-in);
+  padding: 2px;
 }
 
 .format-toggle button {
-  background: var(--bg-elev);
+  background: var(--wa-face);
   border: none;
   color: var(--text-dim);
-  padding: 7px 12px;
-  font-weight: 600;
-  font-size: 12px;
+  padding: 6px 10px;
+  font-family: var(--pixel);
+  -webkit-font-smoothing: none;
+  font-size: 8px;
+  text-transform: uppercase;
+  box-shadow: var(--bevel-thin-out);
 }
 
 .format-toggle button.active {
-  background: var(--accent);
-  color: #0b0d12;
+  background: var(--lcd-bg);
+  color: var(--lcd);
+  box-shadow: var(--bevel-thin-in);
 }
 
 .format-select {
-  background: var(--bg-elev);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
-  color: var(--text-dim);
-  padding: 7px 10px;
-  font-weight: 600;
-  font-size: 12px;
+  background: var(--lcd-bg);
+  border: none;
+  color: var(--lcd);
+  box-shadow: var(--bevel-thin-in);
+  padding: 6px 8px;
+  font-family: var(--pixel);
+  -webkit-font-smoothing: none;
+  font-size: 8px;
+  text-transform: uppercase;
 }
 
 .gear-btn {
   padding: 7px 10px;
-  font-size: 14px;
-  line-height: 1;
 }
 
-.gear-btn.active {
-  border-color: var(--accent);
-  color: var(--accent);
+.gear-btn.active,
+.rate-export-toggle.active,
+.video-btn.active {
+  color: var(--lcd);
+  box-shadow: var(--bevel-in);
 }
 
-.rate-export-toggle.active {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
+/* --- Export options / video panel --------------------------------------- */
 .export-options {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px 24px;
-  margin-bottom: 16px;
+  gap: 10px 22px;
+  margin-bottom: 12px;
 }
 
 .export-option-row {
@@ -79,7 +82,10 @@
 }
 
 .export-option-label {
-  font-size: 13px;
+  font-family: var(--pixel);
+  -webkit-font-smoothing: none;
+  font-size: 8px;
+  text-transform: uppercase;
   color: var(--text-dim);
   display: inline-flex;
   align-items: center;
@@ -94,12 +100,13 @@
 
 .export-num {
   width: 58px;
-  background: var(--bg-elev);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
-  color: var(--text);
+  background: var(--lcd-bg);
+  border: none;
+  box-shadow: var(--bevel-thin-in);
+  color: var(--lcd);
   padding: 5px 6px;
-  font-size: 12px;
+  font-family: var(--mono);
+  font-size: 11px;
 }
 
 .export-option-note {
@@ -107,21 +114,17 @@
   font-size: 12px;
 }
 
-.video-btn.active {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
 .video-style-toggle {
   flex-wrap: wrap;
 }
 
 .video-title-input {
-  background: var(--bg-elev);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
-  color: var(--text);
+  background: var(--lcd-bg);
+  border: none;
+  box-shadow: var(--bevel-thin-in);
+  color: var(--lcd);
   padding: 5px 8px;
+  font-family: var(--mono);
   font-size: 12px;
   width: 220px;
 }
@@ -144,8 +147,7 @@
   max-width: 640px;
   aspect-ratio: 16 / 9;
   background: #000;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
+  box-shadow: var(--bevel-in);
 }
 
 .video-result-row {
@@ -162,19 +164,25 @@
   gap: 8px;
 }
 
+/* --- Source facts under the title --------------------------------------- */
+/* LCD green is for the black wells only — on the grey face it goes muddy. */
 .track-stats {
-  margin-top: 2px;
-  font-size: 11px;
+  margin-top: 4px;
+  font-family: var(--pixel);
+  -webkit-font-smoothing: none;
+  font-size: 8px;
   color: var(--text-dim);
-  letter-spacing: 0.02em;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .track-lufs {
   display: block;
-  margin-top: 2px;
-  font-size: 10px;
-  color: var(--text-dim);
-  opacity: 0.75;
+  margin-top: 3px;
+  font-family: var(--pixel);
+  -webkit-font-smoothing: none;
+  font-size: 8px;
+  color: var(--text-faint);
 }
 
 .demo-export-toast {
@@ -186,13 +194,12 @@
   align-items: center;
   gap: 10px;
   padding: 12px 16px;
-  font-size: 13px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  font-size: 12px;
 }
 
 .demo-export-spinner {
   display: inline-block;
-  animation: demo-export-spin 1.2s linear infinite;
+  animation: demo-export-spin 1.2s steps(8) infinite;
 }
 
 @keyframes demo-export-spin {
@@ -202,108 +209,291 @@
 }
 
 .export-stem-btn {
-  height: 30px;
-  padding: 0 10px;
-  font-weight: 600;
-  font-size: 12px;
+  height: 26px;
+  padding: 0 9px;
 }
 
-/* --- Speed + help, in the transport bar --------------------------------- */
+/* --- The Winamp main window --------------------------------------------- */
+.wa-main {
+  background: var(--wa-face);
+  box-shadow: var(--bevel-out);
+  padding: 6px;
+  margin-bottom: 12px;
+}
+
+/* The black display well: analyzer, clock, format cells, title, posbar. */
+.wa-display {
+  background: var(--lcd-bg);
+  box-shadow: var(--bevel-in);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.wa-display-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.wa-analyzer {
+  /* 75×32 backing store, doubled — pixelated keeps every cell a hard block */
+  width: 150px;
+  height: 64px;
+  image-rendering: pixelated;
+  flex: none;
+}
+
+.wa-time {
+  font-family: var(--pixel);
+  -webkit-font-smoothing: none;
+  font-size: 32px;
+  line-height: 1;
+  color: var(--lcd);
+  letter-spacing: 0.06em;
+  flex: none;
+  min-width: 120px;
+}
+
+.wa-time.paused {
+  color: var(--lcd-dim);
+}
+
+.wa-info {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-left: auto;
+  align-items: flex-end;
+}
+
+.wa-cell {
+  font-family: var(--pixel);
+  -webkit-font-smoothing: none;
+  font-size: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--lcd);
+  border: 1px solid var(--lcd-dim);
+  padding: 2px 6px;
+  white-space: nowrap;
+}
+
+.wa-cell-off {
+  color: var(--text-faint);
+  border-color: #2a2a30;
+}
+
+.wa-mode {
+  display: flex;
+  gap: 5px;
+}
+
+/* --- Scrolling title ----------------------------------------------------- */
+.wa-marquee {
+  overflow: hidden;
+  white-space: nowrap;
+  font-family: var(--pixel);
+  -webkit-font-smoothing: none;
+  font-size: 16px;
+  color: var(--lcd);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border-top: 1px solid #101010;
+  border-bottom: 1px solid #101010;
+  padding: 5px 0;
+}
+
+.wa-marquee-inner {
+  display: inline-flex;
+  animation-name: wa-scroll;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+
+/* The text is rendered twice, so half the pair is exactly one copy. */
+@keyframes wa-scroll {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.wa-marquee-static {
+  text-overflow: ellipsis;
+  display: block;
+}
+
+/* --- Position bar -------------------------------------------------------- */
+.wa-posbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.wa-total {
+  font-family: var(--pixel);
+  -webkit-font-smoothing: none;
+  font-size: 8px;
+  color: var(--lcd-dim);
+  flex: none;
+}
+
+.timeline {
+  flex: 1;
+  min-width: 0;
+}
+
+/* --- Transport buttons --------------------------------------------------- */
+.wa-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+  flex-wrap: wrap;
+}
+
+.wa-buttons {
+  display: flex;
+  gap: 1px;
+  padding: 2px;
+  box-shadow: var(--bevel-in);
+}
+
+.wa-btn {
+  width: 32px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  background: var(--wa-face);
+  box-shadow: var(--bevel-thin-out);
+  color: var(--text);
+  font-size: 11px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+}
+
+.wa-btn:hover:not(:disabled) {
+  color: #fff;
+}
+
+.wa-btn:active:not(:disabled) {
+  box-shadow: var(--bevel-thin-in);
+}
+
+.wa-btn:disabled {
+  color: var(--text-faint);
+  cursor: not-allowed;
+}
+
+.wa-btn.wa-btn-on {
+  color: var(--lcd);
+  box-shadow: var(--bevel-thin-in);
+}
+
+/* --- Speed + help -------------------------------------------------------- */
 .speed-group {
   display: inline-flex;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
-  overflow: hidden;
+  gap: 1px;
+  padding: 2px;
+  box-shadow: var(--bevel-in);
   flex: none;
 }
 
 .speed-group button {
-  background: var(--bg-elev);
+  background: var(--wa-face);
   border: none;
   color: var(--text-dim);
-  padding: 6px 9px;
-  font-size: 12px;
-  font-weight: 600;
+  padding: 6px 8px;
+  font-family: var(--pixel);
+  -webkit-font-smoothing: none;
+  font-size: 8px;
+  box-shadow: var(--bevel-thin-out);
 }
 
 .speed-group button.active {
-  background: var(--accent);
-  color: #0b0d12;
+  background: var(--lcd-bg);
+  color: var(--lcd);
+  box-shadow: var(--bevel-thin-in);
 }
 
 .help-btn {
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 26px;
   padding: 0;
-  font-weight: 700;
+  margin-left: auto;
   flex: none;
 }
 
-/* --- Shortcut panel ----------------------------------------------------- */
+/* --- Shortcut panel ------------------------------------------------------ */
 .shortcuts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
   gap: 8px 20px;
-  margin-bottom: 16px;
-  padding: 14px 16px;
+  margin-bottom: 12px;
+  padding: 12px 14px;
 }
 
 .shortcut-row {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 13px;
+  font-size: 12px;
 }
 
 .shortcuts kbd {
-  min-width: 48px;
+  min-width: 52px;
   text-align: center;
-  font-family: var(--mono, ui-monospace, monospace);
-  font-size: 11px;
-  padding: 3px 6px;
-  border: 1px solid var(--border-strong);
-  border-bottom-width: 2px;
-  border-radius: 4px;
-  background: var(--bg-elev-2);
+  font-family: var(--pixel);
+  -webkit-font-smoothing: none;
+  font-size: 8px;
+  padding: 4px 6px;
+  background: var(--wa-face);
+  box-shadow: var(--bevel-thin-out);
   color: var(--text);
 }
 
-/* --- Quick-mix presets -------------------------------------------------- */
+/* --- Quick-mix presets --------------------------------------------------- */
 .presets {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
-  padding: 12px 16px;
-  margin-bottom: 12px;
+  gap: 6px;
+  padding: 10px 14px;
+  margin-bottom: 10px;
 }
 
 .presets-label {
-  font-size: 12px;
-  font-weight: 600;
+  font-family: var(--pixel);
+  -webkit-font-smoothing: none;
+  font-size: 8px;
+  text-transform: uppercase;
   color: var(--text-dim);
-  margin-right: 4px;
+  margin-right: 6px;
 }
 
 .preset-btn {
-  font-size: 12px;
-  padding: 6px 12px;
+  padding: 6px 10px;
 }
 
 .preset-btn.active {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #0b0d12;
+  color: var(--lcd);
+  box-shadow: var(--bevel-in);
 }
 
-/* --- Loop bar ----------------------------------------------------------- */
+/* --- Loop bar ------------------------------------------------------------ */
 .loop-bar {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 10px 16px;
-  margin-bottom: 12px;
-  border-color: var(--warn);
+  padding: 8px 14px;
+  margin-bottom: 10px;
+  border-left: 4px solid var(--warn);
 }
 
 .loop-bar .btn {
@@ -311,113 +501,71 @@
 }
 
 .loop-badge {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  font-family: var(--pixel);
+  -webkit-font-smoothing: none;
+  font-size: 8px;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  padding: 3px 8px;
-  border-radius: 4px;
+  padding: 4px 8px;
   background: var(--warn);
-  color: #0b0d12;
+  color: var(--on-accent);
 }
 
-/* --- Track bits --------------------------------------------------------- */
-.stem-dot {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  margin-right: 7px;
-  vertical-align: middle;
-}
-
-.volume-group {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.volume-readout {
-  font-size: 11px;
-  color: var(--text-dim);
-  min-width: 34px;
-  text-align: right;
-}
-
-@media (max-width: 720px) {
-  .mixer-head {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 12px;
-  }
-}
-
-.transport {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  margin-bottom: 16px;
-  padding: 14px 16px;
-}
-
-.play-btn {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  font-size: 15px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-}
-
-.time {
-  min-width: 110px;
-  font-size: 13px;
-}
-
-.timeline {
-  flex: 1;
-}
-
+/* --- Tracks -------------------------------------------------------------- */
 .tracks {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 5px;
 }
 
 .track {
   display: grid;
-  grid-template-columns: 90px 1fr auto;
+  grid-template-columns: 104px 1fr auto;
   align-items: center;
-  gap: 14px;
-  padding: 10px 14px;
-  background: var(--bg-elev);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  gap: 12px;
+  padding: 8px 10px;
+  background: var(--wa-face);
+  border: none;
+  box-shadow: var(--bevel-thin-out);
 }
 
 .track-original {
-  border-color: var(--border-strong);
-  background: var(--bg-elev-2);
+  background: var(--wa-face-2);
+  box-shadow: var(--bevel-out);
 }
 
 .track.auditioning {
-  border-color: var(--accent);
+  box-shadow: var(--bevel-out), inset 0 0 0 3px var(--lcd);
 }
 
 .stem-dimmed {
-  opacity: 0.55;
+  opacity: 0.5;
 }
 
 .track-label {
-  font-weight: 600;
-  font-size: 13px;
+  font-family: var(--pixel);
+  -webkit-font-smoothing: none;
+  font-size: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+/* Square, not round — a lit LED rather than a bullet. */
+.stem-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 7px;
+  vertical-align: middle;
+  box-shadow: var(--bevel-thin-in);
 }
 
 .track-wave {
-  height: 48px;
+  height: 44px;
   min-width: 0;
+  background: var(--lcd-bg);
+  box-shadow: var(--bevel-thin-in);
+  padding: 2px;
 }
 
 .waveform-canvas {
@@ -432,83 +580,188 @@
 .track-controls {
   display: flex;
   align-items: center;
-  gap: 8px;
-}
-
-.volume {
-  width: 90px;
+  gap: 6px;
 }
 
 .toggle-btn {
-  height: 30px;
-  padding: 0 11px;
-  font-weight: 600;
-  font-size: 12px;
+  height: 26px;
+  padding: 0 10px;
 }
 
 .toggle-btn.active-mute {
-  background: var(--danger);
-  border-color: var(--danger);
-  color: #0b0d12;
+  color: var(--danger);
+  box-shadow: var(--bevel-in);
 }
 
 .toggle-btn.active-solo {
-  background: var(--warn);
-  border-color: var(--warn);
-  color: #0b0d12;
+  color: var(--warn);
+  box-shadow: var(--bevel-in);
 }
 
 .listen-btn.active {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #0b0d12;
+  color: var(--lcd);
+  box-shadow: var(--bevel-in);
+}
+
+.volume-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.volume-readout {
+  font-family: var(--pixel);
+  -webkit-font-smoothing: none;
+  font-size: 8px;
+  color: var(--text-dim);
+  min-width: 32px;
+  text-align: right;
 }
 
 .mixer-footer {
   display: flex;
   align-items: center;
-  margin-top: 16px;
+  gap: 12px;
+  margin-top: 12px;
 }
 
-/* Range inputs — flat, no skeuomorphism */
+/* --- Sliders — Winamp grooves and chunky rectangular thumbs --------------
+   Split by role: the volume slider carries Winamp's green→red gradient, the
+   posbar is a plain grey groove. Both need the -moz- pseudos spelled out,
+   or Firefox falls back to its own slider. */
 input[type='range'] {
   -webkit-appearance: none;
   appearance: none;
-  height: 4px;
-  background: var(--border-strong);
-  border-radius: 2px;
+  background: transparent;
+  height: 18px;
   outline: none;
 }
 
 input[type='range']::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--accent);
+  width: 11px;
+  height: 16px;
+  border-radius: 0;
+  border: none;
+  background: var(--wa-face);
+  box-shadow: var(--bevel-thin-out);
   cursor: pointer;
+  margin-top: -4px; /* (track 8px − thumb 16px) / 2 */
+}
+
+input[type='range']::-moz-range-thumb {
+  width: 11px;
+  height: 16px;
+  border-radius: 0;
+  border: none;
+  background: var(--wa-face);
+  box-shadow: var(--bevel-thin-out);
+  cursor: pointer;
+}
+
+.timeline::-webkit-slider-runnable-track,
+.volume::-webkit-slider-runnable-track {
+  height: 8px;
+  box-shadow: var(--bevel-thin-in);
+}
+
+.timeline::-moz-range-track,
+.volume::-moz-range-track {
+  height: 8px;
+  box-shadow: var(--bevel-thin-in);
+}
+
+.timeline::-webkit-slider-runnable-track {
+  background: var(--wa-face-2);
+}
+
+.timeline::-moz-range-track {
+  background: var(--wa-face-2);
+}
+
+.volume {
+  width: 96px;
+}
+
+.volume::-webkit-slider-runnable-track {
+  background: linear-gradient(
+    to right,
+    var(--lcd) 0%,
+    var(--lcd) 45%,
+    var(--lcd-amber) 72%,
+    var(--lcd-red) 100%
+  );
+}
+
+.volume::-moz-range-track {
+  background: linear-gradient(
+    to right,
+    var(--lcd) 0%,
+    var(--lcd) 45%,
+    var(--lcd-amber) 72%,
+    var(--lcd-red) 100%
+  );
 }
 
 input[type='range']:disabled {
   opacity: 0.4;
 }
 
+/* --- Narrow ------------------------------------------------------------- */
+@media (max-width: 860px) {
+  .wa-display-row {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .wa-info {
+    margin-left: 0;
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .wa-time {
+    font-size: 24px;
+    min-width: 90px;
+  }
+}
+
 @media (max-width: 720px) {
+  .mixer-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
   .track {
-    grid-template-columns: 70px 1fr;
+    grid-template-columns: 84px 1fr;
     grid-template-areas:
       'label wave'
       'controls controls';
   }
+
   .track-label {
     grid-area: label;
   }
+
   .track-wave {
     grid-area: wave;
   }
+
   .track-controls {
     grid-area: controls;
     justify-content: flex-end;
+    flex-wrap: wrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wa-marquee-inner {
+    animation: none;
+  }
+
+  .demo-export-spinner {
+    animation: none;
   }
 }

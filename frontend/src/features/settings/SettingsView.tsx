@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError, api } from '../../lib/api';
+import { Panel } from '../../components/Panel';
 import { formatBytes } from '../../lib/format';
 import type { ExportFormat, Health, SeparationMode, SettingsInfo } from '../../types';
 import './settings.css';
@@ -50,7 +51,7 @@ export function SettingsView({ health }: { health: Health | null }) {
   }, []);
 
   return (
-    <div>
+    <Panel title="Stems — Preferences">
       <h1>Settings</h1>
       <p className="page-sub">Preferences and dependency status. {saved && <span className="ok-inline">Saved ✓</span>}</p>
 
@@ -169,7 +170,7 @@ export function SettingsView({ health }: { health: Health | null }) {
           fix="make install"
         />
       </div>
-    </div>
+    </Panel>
   );
 }
 

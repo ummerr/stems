@@ -1,0 +1,80 @@
+.wa-window {
+  background: var(--wa-face);
+  box-shadow: var(--bevel-out);
+  padding: 3px;
+  margin-bottom: 14px;
+}
+
+.wa-titlebar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  height: 16px;
+  padding: 0 2px;
+  background: var(--wa-title);
+  /* the 1px scanline stripes that flank a Winamp title */
+  background-image: repeating-linear-gradient(
+    to bottom,
+    var(--wa-title-stripe) 0 1px,
+    transparent 1px 2px
+  );
+}
+
+/* Centered, with a solid patch behind it so the stripes stop at the text. */
+.wa-title {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 90px);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding: 0 10px;
+  background: var(--wa-title);
+  font-family: var(--pixel);
+  -webkit-font-smoothing: none;
+  font-size: 8px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+
+.wa-window-btns {
+  display: flex;
+  gap: 2px;
+  z-index: 1;
+}
+
+.wa-wb {
+  width: 13px;
+  height: 12px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: none;
+  background: var(--wa-face);
+  box-shadow: var(--bevel-thin-out);
+  color: var(--text-faint);
+  font-family: var(--pixel);
+  -webkit-font-smoothing: none;
+  font-size: 8px;
+  line-height: 1;
+}
+
+button.wa-wb {
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+button.wa-wb:hover {
+  color: var(--danger);
+}
+
+button.wa-wb:active {
+  box-shadow: var(--bevel-thin-in);
+}
+
+.wa-body {
+  padding: 12px;
+}

@@ -1,18 +1,21 @@
+/* A deep sunken well — the one place the skin wants real depth. */
 .dropzone {
-  border: 2px dashed var(--border-strong);
-  border-radius: 12px;
-  padding: 64px 24px;
+  border: none;
+  box-shadow: var(--bevel-in);
+  padding: 56px 24px;
   text-align: center;
-  background: var(--bg-elev);
-  transition:
-    border-color 0.15s,
-    background 0.15s;
+  background: var(--wa-face-2);
+  transition: background 0.15s;
 }
 
 .dropzone:hover,
 .dropzone-over {
-  border-color: var(--accent);
-  background: var(--bg-elev-2);
+  background: var(--lcd-bg);
+}
+
+.dropzone-over .dz-title,
+.dropzone:hover .dz-title {
+  color: var(--lcd);
 }
 
 .dropzone-inner {
@@ -29,8 +32,10 @@
 }
 
 .dz-title {
+  font-family: var(--pixel);
+  -webkit-font-smoothing: none;
   font-size: 16px;
-  font-weight: 600;
+  text-transform: uppercase;
 }
 
 .file-summary {
@@ -45,22 +50,34 @@
 }
 
 .fs-title {
-  font-size: 18px;
-  font-weight: 600;
+  font-family: var(--pixel);
+  -webkit-font-smoothing: none;
+  font-size: 16px;
+  text-transform: uppercase;
 }
 
 .fs-meta {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
   gap: 16px;
-  padding: 16px;
-  background: var(--bg);
-  border-radius: var(--radius);
+  padding: 14px;
+  background: var(--lcd-bg);
+  box-shadow: var(--bevel-in);
+  color: var(--lcd-dim);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.meta-item div:first-child {
+  font-family: var(--pixel);
+  -webkit-font-smoothing: none;
+  font-size: 8px;
+  text-transform: uppercase;
 }
 
 .meta-item div:last-child {
-  font-weight: 600;
-  margin-top: 2px;
+  color: var(--lcd);
+  margin-top: 3px;
 }
 
 .mode-grid {
@@ -77,25 +94,28 @@
 
 .mode-card {
   text-align: left;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 16px;
+  background: var(--wa-face);
+  border: none;
+  box-shadow: var(--bevel-out);
+  padding: 14px;
   color: var(--text);
 }
 
-.mode-card:hover {
-  border-color: var(--border-strong);
+.mode-card-selected {
+  background: var(--wa-face-2);
+  box-shadow: var(--bevel-in);
 }
 
-.mode-card-selected {
-  border-color: var(--accent);
-  background: var(--bg-elev-2);
+.mode-card-selected .mode-title {
+  color: var(--lcd);
 }
 
 .mode-title {
-  font-weight: 600;
-  margin-bottom: 4px;
+  font-family: var(--pixel);
+  -webkit-font-smoothing: none;
+  font-size: 8px;
+  text-transform: uppercase;
+  margin-bottom: 6px;
 }
 
 .fs-actions {

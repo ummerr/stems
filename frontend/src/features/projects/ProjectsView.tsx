@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError, api } from '../../lib/api';
+import { Panel } from '../../components/Panel';
 import { formatBytes, formatDate, formatDuration } from '../../lib/format';
 import type { ProjectSummary } from '../../types';
 import './projects.css';
@@ -67,7 +68,7 @@ export function ProjectsView({ onOpenProject }: { onOpenProject: (id: string) =>
   }, []);
 
   return (
-    <div>
+    <Panel title="Stems — Projects">
       <div className="projects-head">
         <div>
           <h1>Projects</h1>
@@ -92,7 +93,7 @@ export function ProjectsView({ onOpenProject }: { onOpenProject: (id: string) =>
       ) : (
         <div className="project-list">
           {projects.map((p) => (
-            <div key={p.id} className="project-row card">
+            <div key={p.id} className="project-row">
               <div className="pr-main">
                 <div className="pr-title">{p.title}</div>
                 <div className="faint">{p.sourceFilename}</div>
@@ -134,6 +135,6 @@ export function ProjectsView({ onOpenProject }: { onOpenProject: (id: string) =>
           ))}
         </div>
       )}
-    </div>
+    </Panel>
   );
 }

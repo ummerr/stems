@@ -36,6 +36,11 @@ export interface LoopRegion {
 
 export const MIN_LOOP = 0.25; // seconds — below this a drag is treated as a seek
 
+/** 2048 gives 1024 bins (~23 Hz each at 48 kHz). 1024 would be cheaper, but
+ *  its 47 Hz bins collapse the bottom third of a log-spaced display into one
+ *  bar apiece and the bass end stops moving. */
+export const ANALYSER_FFT_SIZE = 2048;
+
 export interface GainInput {
   id: string;
   volume: number;
@@ -106,6 +111,7 @@ export function buildMixTracks(
 export class TransportController {
   private ctx: AudioContext;
   private master: GainNode;
+  private analyser: AnalyserNode;
   private tracks = new Map<string, InternalTrack>();
   private stemOrder: string[] = [];
 
@@ -128,7 +134,23 @@ export class TransportController {
       (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     this.ctx = new Ctor();
     this.master = this.ctx.createGain();
-    this.master.connect(this.ctx.destination);
+    // Tapped for the spectrum analyzer. Sits after the master gain so the
+    // bars show what you actually hear, mutes and solos included.
+    this.analyser = this.ctx.createAnalyser();
+    this.analyser.fftSize = ANALYSER_FFT_SIZE;
+    this.analyser.smoothingTimeConstant = 0.75;
+    this.master.connect(this.analyser);
+    this.analyser.connect(this.ctx.destination);
+  }
+
+  /** The master-bus analyser, for visualizers. Live for the controller's
+   *  whole life — no need to guard for load state. */
+  getAnalyser(): AnalyserNode {
+    return this.analyser;
+  }
+
+  get sampleRate(): number {
+    return this.ctx.sampleRate;
   }
 
   // --- Loading ----------------------------------------------------------

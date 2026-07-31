@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../../lib/api';
+import { Panel } from '../../components/Panel';
 import { formatDuration } from '../../lib/format';
 import type { JobStage, Project } from '../../types';
 import { useJobStream } from './useJobStream';
@@ -54,7 +55,7 @@ export function ProcessingView({ project, jobId, onDone, onOpenMixer, onNewSplit
   };
 
   return (
-    <div>
+    <Panel title="Stems — Separating">
       <h1>{project.title}</h1>
       <p className="page-sub">
         {stream.status === 'complete'
@@ -139,6 +140,6 @@ export function ProcessingView({ project, jobId, onDone, onOpenMixer, onNewSplit
           )}
         </div>
       </div>
-    </div>
+    </Panel>
   );
 }

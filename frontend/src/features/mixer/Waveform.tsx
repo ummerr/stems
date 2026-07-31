@@ -81,26 +81,39 @@ export function Waveform({
     const played = Math.floor(progress * n);
 
     const styles = getComputedStyle(document.documentElement);
-    const playedColor = color || styles.getPropertyValue('--accent').trim() || '#6d8cff';
-    const unplayedColor = dim
-      ? '#3a3f4c'
-      : styles.getPropertyValue('--border-strong').trim() || '#4a5163';
+    const cssVar = (name: string, fallback: string) =>
+      styles.getPropertyValue(name).trim() || fallback;
+    const playedColor = color || cssVar('--lcd', '#18e018');
+    const unplayedColor = dim ? '#1e2a1e' : cssVar('--lcd-dim', '#0a7a0a');
 
     // Region shading sits behind the peaks so the selection reads as a highlight.
     const region = drag ? { start: Math.min(drag.from, drag.to), end: Math.max(drag.from, drag.to) } : loop;
     if (region && region.end > region.start) {
-      ctx.fillStyle = 'rgba(255, 196, 84, 0.14)';
+      ctx.fillStyle = 'rgba(224, 192, 24, 0.16)';
       ctx.fillRect(region.start * w, 0, (region.end - region.start) * w, h);
-      ctx.fillStyle = 'rgba(255, 196, 84, 0.55)';
+      ctx.fillStyle = cssVar('--lcd-amber', '#e0c018');
       ctx.fillRect(region.start * w, 0, 1, h);
       ctx.fillRect(region.end * w - 1, 0, 1, h);
     }
 
-    for (let i = 0; i < n; i++) {
-      const x = (i / n) * w;
-      const amp = Math.max(1, (peaks[i] ?? 0) * (h / 2 - 1));
-      ctx.fillStyle = i <= played ? playedColor : unplayedColor;
-      ctx.fillRect(x, mid - amp, Math.max(1, w / n - 0.5), amp * 2);
+    // Bars land on a fixed 3px pitch and quantize to a 2px vertical grid, so
+    // the overview reads as a bitmap display rather than a smooth envelope.
+    const PITCH = 3;
+    const BAR_W = 2;
+    const STEP = 2;
+    const maxAmp = h / 2 - 1;
+    const cols = Math.max(1, Math.floor(w / PITCH));
+    for (let c = 0; c < cols; c++) {
+      // One column can span several peak buckets; take the loudest.
+      const from = Math.floor((c / cols) * n);
+      const to = Math.max(from + 1, Math.floor(((c + 1) / cols) * n));
+      let peak = 0;
+      for (let i = from; i < to && i < n; i++) {
+        if ((peaks[i] ?? 0) > peak) peak = peaks[i] ?? 0;
+      }
+      const amp = Math.max(STEP, Math.round((peak * maxAmp) / STEP) * STEP);
+      ctx.fillStyle = from <= played ? playedColor : unplayedColor;
+      ctx.fillRect(c * PITCH, Math.round(mid - amp), BAR_W, amp * 2);
     }
   }, [peaks, progress, dim, color, loop, drag]);
 
