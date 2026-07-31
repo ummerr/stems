@@ -1,0 +1,38 @@
+{
+  "id": "661a5352-ce72-5ff9-b6a0-942781c5c659",
+  "title": "Livery Stable Blues",
+  "sourceFilename": "Livery Stable Blues.mp3",
+  "sourcePath": "original.mp3",
+  "createdAt": "2026-07-30T09:00:00Z",
+  "updatedAt": "2026-07-30T09:00:00Z",
+  "status": "complete",
+  "separationMode": "four_stem",
+  "durationSeconds": 85.0,
+  "sampleRate": 44100,
+  "channels": 2,
+  "sizeBytes": 62017532,
+  "format": "mp3",
+  "stems": [
+    {
+      "type": "vocals",
+      "path": "stems/vocals.mp3",
+      "durationSeconds": 85.0
+    },
+    {
+      "type": "drums",
+      "path": "stems/drums.mp3",
+      "durationSeconds": 85.0
+    },
+    {
+      "type": "bass",
+      "path": "stems/bass.mp3",
+      "durationSeconds": 85.0
+    },
+    {
+      "type": "other",
+      "path": "stems/other.mp3",
+      "durationSeconds": 85.0
+    }
+  ],
+  "error": null
+}

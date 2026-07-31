@@ -10,6 +10,39 @@
     "blurb": "A real song, really separated — Demucs pulled these four stems apart on a local machine."
   },
   {
+    "dir": "st-louis-blues",
+    "id": "c1f3fa9d-f16c-5af3-ad64-5c6081265347",
+    "title": "St. Louis Blues",
+    "genre": "Classic blues",
+    "bpm": null,
+    "accent": "#d4694f",
+    "source": "demucs",
+    "blurb": "Bessie Smith sings, Louis Armstrong answers on cornet, Fred Longshaw pumps a harmonium. Solo the vocals and the cornet steps back — two performers Demucs never saw pulled apart from one horn-cut groove.",
+    "credit": "Bessie Smith with Louis Armstrong — Columbia, 14 Jan 1925. Public domain (recording published 1925; W.C. Handy's song, 1914). 85 s excerpt."
+  },
+  {
+    "dir": "livery-stable-blues",
+    "id": "661a5352-ce72-5ff9-b6a0-942781c5c659",
+    "title": "Livery Stable Blues",
+    "genre": "Dixieland",
+    "bpm": null,
+    "accent": "#c9a227",
+    "source": "demucs",
+    "blurb": "The first jazz record ever pressed. Note the bass stem: it is nearly silent, because a 1917 recording horn couldn't capture anything that low — the separation is telling the truth about the disc.",
+    "credit": "Original Dixieland Jass Band — Victor 18255-B, recorded 26 Feb 1917. Public domain (pre-1923 recording). 85 s excerpt."
+  },
+  {
+    "dir": "vesti-la-giubba",
+    "id": "94b5bebf-be40-5b89-a3b5-2cab027ea056",
+    "title": "Vesti la giubba",
+    "genre": "Opera",
+    "bpm": null,
+    "accent": "#8f6bd4",
+    "source": "demucs",
+    "blurb": "Caruso's tenor carries almost the whole record — the vocals stem holds 91% of the mix's energy. Mute it and the orchestra left behind is a ghost of an acoustic-era band.",
+    "credit": "Enrico Caruso — Victrola, 1907 (Leoncavallo, Pagliacci, 1892). Public domain (pre-1923 recording). 85 s excerpt."
+  },
+  {
     "dir": "midnight-freeway",
     "id": "3c210b9e-93f4-5980-bcc0-94ef0008c01b",
     "title": "Midnight Freeway",

@@ -43,6 +43,10 @@ export interface DemoCatalogEntry {
   /** 'demucs' = a real separation; 'multitrack' = stems recorded separately. */
   source?: 'demucs' | 'multitrack';
   blurb?: string;
+  /** Provenance for material that isn't ours: label, date, and why it's free
+   *  to publish. Shown on the card — the public-domain claim should be
+   *  checkable by whoever is looking at the track. */
+  credit?: string;
 }
 
 function json(body: unknown, status = 200): Response {
