@@ -1,4 +1,6 @@
 import { useRef, useState } from 'react';
+import { downloadExport } from '../../lib/api';
+import { formatBytes } from '../../lib/format';
 import type { CoverImage } from '../../lib/videoExport';
 import type { TrackState } from '../../lib/transport';
 import type { ExportOptions, Project, VideoExportOptions, VideoStyle } from '../../types';
@@ -226,6 +228,34 @@ export function VideoExportPanel({
           MP4 · H.264 · rendered in your browser by FFmpeg — takes {estimate}, keep the tab open
         </span>
       </div>
+
+      {video.result && (
+        <div className="video-result" role="group" aria-label="Rendered video">
+          {/* The blob URL is the same one the download would use — the file is
+              faststart H.264 Baseline + AAC, so it plays here with no server. */}
+          <video
+            className="video-preview"
+            src={video.result.downloadUrl}
+            controls
+            autoPlay
+            playsInline
+            aria-label={video.result.filename}
+          />
+          <div className="video-result-row">
+            <span className="faint">
+              {video.result.filename} · {formatBytes(video.result.sizeBytes)}
+            </span>
+            <span className="export-option-control">
+              <button className="btn btn-primary" onClick={() => downloadExport(video.result!)}>
+                Download
+              </button>
+              <button className="btn" onClick={video.clearResult}>
+                Discard
+              </button>
+            </span>
+          </div>
+        </div>
+      )}
 
       <div className="faint export-option-note">
         The soundtrack is your current mix: gains, mutes, loudness, fades, tempo and pitch all

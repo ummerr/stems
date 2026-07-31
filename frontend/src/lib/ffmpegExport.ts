@@ -316,20 +316,38 @@ async function transcodeStem(
 }
 
 // --- Public API (mirrors the backend's ExportResponse contract) -----------
-const liveUrls = new Set<string>();
+/** Blob URLs are pooled per slot so the two kinds of export don't free each
+ *  other's: an audio bounce must not revoke the URL the video player is
+ *  currently playing from. */
+type ExportSlot = 'audio' | 'video';
+const liveUrls: Record<ExportSlot, Set<string>> = { audio: new Set(), video: new Set() };
 
-export function toResponse(bytes: Uint8Array | Blob, filename: string, format: string): ExportResponse {
+/** Drop a blob URL early — the video preview calls this when it's dismissed. */
+export function releaseExportUrl(url: string): void {
+  for (const pool of Object.values(liveUrls)) {
+    if (pool.delete(url)) URL.revokeObjectURL(url);
+  }
+}
+
+export function toResponse(
+  bytes: Uint8Array | Blob,
+  filename: string,
+  format: string,
+  slot: ExportSlot = 'audio',
+): ExportResponse {
   const blob = bytes instanceof Blob ? bytes : new Blob([bytes as BlobPart], { type: MIME[format] ?? 'application/octet-stream' });
-  // Free earlier exports now that a new one supersedes them, and give this one
-  // a generous fallback window — video files are large and users linger on
-  // the save dialog.
-  liveUrls.forEach((url) => URL.revokeObjectURL(url));
-  liveUrls.clear();
+  // Free earlier exports of this kind now that a new one supersedes them.
+  const pool = liveUrls[slot];
+  pool.forEach((url) => URL.revokeObjectURL(url));
+  pool.clear();
   const downloadUrl = URL.createObjectURL(blob);
-  liveUrls.add(downloadUrl);
-  setTimeout(() => {
-    if (liveUrls.delete(downloadUrl)) URL.revokeObjectURL(downloadUrl);
-  }, 600_000);
+  pool.add(downloadUrl);
+  // Audio exports get a generous fallback window — users linger on the save
+  // dialog. Video URLs stay alive: the preview player holds them until it is
+  // dismissed or the next render replaces it.
+  if (slot === 'audio') {
+    setTimeout(() => releaseExportUrl(downloadUrl), 600_000);
+  }
   return {
     exportId: crypto.randomUUID(),
     filename,

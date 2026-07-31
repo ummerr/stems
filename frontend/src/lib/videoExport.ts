@@ -246,7 +246,7 @@ export async function demoExportVideo(
         tempo,
         maxDurationS,
       );
-      return toResponse(drawn, `${spec.title} - ${videoOptions.style}.mp4`, 'mp4');
+      return toResponse(drawn, `${spec.title} - ${videoOptions.style}.mp4`, 'mp4', 'video');
     }
 
     const inputs: JobInput[] = [{ name: 'in.pcm', bytes: mixBytes }];
@@ -297,7 +297,7 @@ export async function demoExportVideo(
         setPhase({ kind: 'video', ratio, etaSeconds });
       },
     );
-    return toResponse(bytes, `${spec.title} - ${videoOptions.style}.mp4`, 'mp4');
+    return toResponse(bytes, `${spec.title} - ${videoOptions.style}.mp4`, 'mp4', 'video');
   } catch (e) {
     if (cancelRequested) throw new VideoExportCancelled();
     throw e;

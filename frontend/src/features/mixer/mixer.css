@@ -131,6 +131,37 @@
   gap: 12px;
 }
 
+.video-result {
+  flex-basis: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.video-preview {
+  width: 100%;
+  max-width: 640px;
+  aspect-ratio: 16 / 9;
+  background: #000;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+}
+
+.video-result-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  max-width: 640px;
+}
+
+.video-result-row .export-option-control {
+  margin-left: auto;
+  display: flex;
+  gap: 8px;
+}
+
 .track-stats {
   margin-top: 2px;
   font-size: 11px;

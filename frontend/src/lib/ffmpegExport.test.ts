@@ -1,10 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   atempoChain,
   buildDemoMixFilters,
   buildLoudnormFilter,
   buildShapingFilters,
   interleaveClipSafe,
+  releaseExportUrl,
+  toResponse,
 } from './ffmpegExport';
 import { DEFAULT_EXPORT_OPTIONS } from '../types';
 
@@ -126,5 +128,41 @@ describe('buildDemoMixFilters', () => {
     ]);
     expect(buildLoudnormFilter(DEFAULT_EXPORT_OPTIONS)).toEqual([]);
     expect(buildLoudnormFilter(undefined)).toEqual([]);
+  });
+});
+
+describe('toResponse blob URL slots', () => {
+  /** jsdom has no createObjectURL; count issue/revoke calls instead. */
+  function stubUrls() {
+    let n = 0;
+    const revoked: string[] = [];
+    vi.stubGlobal('URL', {
+      createObjectURL: () => `blob:${++n}`,
+      revokeObjectURL: (u: string) => revoked.push(u),
+    });
+    return revoked;
+  }
+
+  it('supersedes only exports of the same kind', () => {
+    const revoked = stubUrls();
+    const video = toResponse(new Uint8Array([1]), 'a.mp4', 'mp4', 'video');
+    // An audio bounce must not revoke the URL the video player is playing.
+    toResponse(new Uint8Array([2]), 'b.wav', 'wav');
+    toResponse(new Uint8Array([3]), 'c.wav', 'wav');
+    expect(revoked).not.toContain(video.downloadUrl);
+
+    // The next render does replace the previous video.
+    toResponse(new Uint8Array([4]), 'd.mp4', 'mp4', 'video');
+    expect(revoked).toContain(video.downloadUrl);
+    vi.unstubAllGlobals();
+  });
+
+  it('releases a URL on demand, once', () => {
+    const revoked = stubUrls();
+    const exp = toResponse(new Uint8Array([1]), 'a.mp4', 'mp4', 'video');
+    releaseExportUrl(exp.downloadUrl);
+    releaseExportUrl(exp.downloadUrl);
+    expect(revoked.filter((u) => u === exp.downloadUrl)).toHaveLength(1);
+    vi.unstubAllGlobals();
   });
 });
